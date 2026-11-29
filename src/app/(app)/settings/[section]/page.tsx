@@ -1,0 +1,222 @@
+'use client';
+import Link from 'next/link';
+import { notFound, useParams, useRouter } from 'next/navigation';
+import { useRef, useState, type ReactNode } from 'react';
+import { saveNotificationPrefs, setAvatar, updatePreferences } from '@/app/actions';
+import { useApp } from '@/components/data';
+import { Avatar } from '@/components/shell';
+import { PasswordInput, siteUrl } from '@/components/auth-bits';
+import { Button, ConfirmDialog, Field, Input, Segmented, Select, Switch, useToast } from '@/components/ui';
+import { createClient } from '@/lib/supabase/client';
+import { passwordSchema } from '@/lib/schemas.ts';
+import type { Profile } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+const SECTIONS: [string, string][] = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']];
+const Panel = ({ children }: { children: ReactNode }) => <div className="card space-y-5 p-6">{children}</div>;
+
+function usePrefs() {
+  const { profile, setProfile } = useApp();
+  const toast = useToast();
+  return async (patch: Partial<Profile>, ok = 'Saved') => {
+    const next = { ...profile, ...patch };
+    const r = await updatePreferences({ display_name: next.display_name, timezone: next.timezone, week_start: next.week_start, date_format: next.date_format, time_format: next.time_format, theme: next.theme });
+    if (!r.ok) { toast('error', r.error); return false; }
+    setProfile(next); toast('ok', ok); return true;
+  };
+}
+
+function Personal() {
+  const { profile, setProfile } = useApp();
+  const save = usePrefs();
+  const toast = useToast();
+  const [name, setName] = useState(profile.display_name);
+  const [email, setEmail] = useState(profile.email ?? '');
+  const [busy, setBusy] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  const upload = async (f: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) { toast('error', 'Use a JPEG, PNG or WebP image.'); return; }
+    if (f.size > 2 * 1024 * 1024) { toast('error', 'Image must be 2 MB or smaller.'); return; }
+    setBusy('avatar');
+    const sb = createClient();
+    const path = `${profile.id}/avatar-${Date.now()}.${f.type.split('/')[1]}`;
+    const up = await sb.storage.from('avatars').upload(path, f, { contentType: f.type, upsert: true });
+    if (up.error) { toast('error', 'Upload failed. Try again.'); setBusy(null); return; }
+    const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    const r = await setAvatar(url);
+    if (!r.ok) toast('error', r.error); else { setProfile({ ...profile, avatar_url: url }); toast('ok', 'Avatar updated'); }
+    setBusy(null);
+  };
+  const removeAvatar = async () => {
+    setBusy('avatar');
+    const r = await setAvatar(null);
+    if (r.ok) { setProfile({ ...profile, avatar_url: null }); toast('ok', 'Avatar removed'); } else toast('error', r.error);
+    setBusy(null);
+  };
+  const changeEmail = async () => {
+    setBusy('email');
+    const { error } = await createClient().auth.updateUser({ email: email.trim().toLowerCase() }, { emailRedirectTo: `${siteUrl()}/auth/callback?next=/settings/personal` });
+    setBusy(null);
+    error ? toast('error', 'Could not change the email address.') : toast('ok', 'Confirmation links were sent to the email addresses involved');
+  };
+  return (
+    <Panel>
+      <div className="flex items-center gap-4">
+        <Avatar size={64} />
+        <div className="flex gap-2">
+          <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
+          <Button size="sm" loading={busy === 'avatar'} onClick={() => file.current?.click()}>Upload</Button>
+          {profile.avatar_url && <Button size="sm" variant="ghost" disabled={busy === 'avatar'} onClick={removeAvatar}>Remove</Button>}
+        </div>
+      </div>
+      <Field label="Display name">{(id) => <Input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />}</Field>
+      <Button variant="primary" disabled={!name.trim() || name.trim() === profile.display_name} onClick={() => save({ display_name: name.trim() })}>Save</Button>
+      <hr className="hairline" />
+      <Field label="Email" hint="Changing your email requires confirmation.">{(id) => <Input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+      <Button loading={busy === 'email'} disabled={!email.trim() || email.trim().toLowerCase() === profile.email} onClick={changeEmail}>Change email</Button>
+    </Panel>
+  );
+}
+
+function Appearance() {
+  const { profile } = useApp();
+  const save = usePrefs();
+  return <Panel><p className="text-sm text-muted">Theme</p><Segmented label="Theme" value={profile.theme} onChange={(theme) => save({ theme })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></Panel>;
+}
+
+function DateTime() {
+  const { profile } = useApp();
+  const save = usePrefs();
+  const zones: string[] = (() => { try { const z = (Intl as any).supportedValuesOf('timeZone') as string[]; return z.includes(profile.timezone) ? z : [profile.timezone, ...z]; } catch { return [profile.timezone]; } })();
+  return (
+    <Panel>
+      <Field label="Timezone" hint="Decides which calendar day a completion belongs to.">{(id) => <Select id={id} value={profile.timezone} onChange={(e) => save({ timezone: e.target.value })}>{zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</Select>}</Field>
+      <div className="space-y-2"><p className="text-[13px] font-medium">Week starts on</p><Segmented label="Week starts on" value={profile.week_start} onChange={(week_start) => save({ week_start })} options={[{ value: 1, label: 'Monday' }, { value: 0, label: 'Sunday' }, { value: 6, label: 'Saturday' }]} /></div>
+      <div className="space-y-2"><p className="text-[13px] font-medium">Date format</p><Segmented label="Date format" value={profile.date_format} onChange={(date_format) => save({ date_format })} options={[{ value: 'DMY', label: 'DD/MM/YYYY' }, { value: 'MDY', label: 'MM/DD/YYYY' }, { value: 'YMD', label: 'YYYY-MM-DD' }]} /></div>
+      <div className="space-y-2"><p className="text-[13px] font-medium">Time format</p><Segmented label="Time format" value={profile.time_format} onChange={(time_format) => save({ time_format })} options={[{ value: '24h', label: '24-hour' }, { value: '12h', label: '12-hour' }]} /></div>
+    </Panel>
+  );
+}
+
+function Notifications() {
+  const { notif, setNotif, habits, latest, fmtTime } = useApp();
+  const toast = useToast();
+  const supported = typeof Notification !== 'undefined';
+  const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(supported ? Notification.permission : 'unsupported');
+  const persist = async (n: typeof notif) => { const r = await saveNotificationPrefs(n); if (!r.ok) { toast('error', r.error); return; } setNotif(n); };
+  const toggle = async (on: boolean) => {
+    if (on) {
+      if (!supported) { toast('error', 'This browser does not support notifications.'); return; }
+      let p = Notification.permission;
+      if (p === 'default') p = await Notification.requestPermission();
+      setPerm(p);
+      if (p !== 'granted') { toast('error', 'Notification permission was not granted.'); return; }
+    }
+    persist({ ...notif, enabled: on });
+  };
+  const muted = new Set(notif.preferences.muted_habits ?? []);
+  const setMuted = (id: string, on: boolean) => { const s = new Set(muted); on ? s.delete(id) : s.add(id); persist({ ...notif, preferences: { ...notif.preferences, muted_habits: [...s] } }); };
+  return (
+    <Panel>
+      <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className="text-xs text-muted">{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
+      <Field label="Daily reminder time (optional)">{(id) => <div className="flex gap-2"><Input id={id} type="time" className="w-40" value={notif.preferences.daily_time ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, daily_time: e.target.value || null } })} /></div>}</Field>
+      <div>
+        <p className="mb-2 text-[13px] font-medium">Per-habit reminders</p>
+        {habits.filter((h) => h.status === 'active').length === 0 ? <p className="text-sm text-muted">No active habits.</p> : (
+          <ul className="divide-y divide-line/10">{habits.filter((h) => h.status === 'active').map((h) => { const t = latest(h.id)?.reminder_time; return <li key={h.id} className="flex items-center justify-between gap-3 py-2.5"><div className="min-w-0"><p className="truncate text-sm">{h.name}</p><p className="text-xs text-muted">{t ? fmtTime(t) : 'No reminder time set'}</p></div><Switch label={`Reminder for ${h.name}`} checked={!!t && !muted.has(h.id)} disabled={!t} onChange={(v) => setMuted(h.id, v)} /></li>; })}</ul>
+        )}
+      </div>
+      <p className="text-xs text-muted">Reminders are delivered while MOMIN is open in a browser tab. Reminder times are set per habit in the habit editor.</p>
+    </Panel>
+  );
+}
+
+function Privacy() {
+  const toast = useToast();
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [pwErr, setPwErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const exportData = async () => {
+    setBusy('export');
+    try {
+      const res = await fetch('/api/account/export');
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a'); a.href = url; a.download = 'momin-export.json'; a.click(); URL.revokeObjectURL(url);
+    } catch { toast('error', 'Export failed. Please try again.'); }
+    setBusy(null);
+  };
+  const changePw = async () => {
+    const p = passwordSchema.safeParse(pw);
+    if (!p.success) { setPwErr(p.error.issues[0].message); return; }
+    if (pw !== pw2) { setPwErr('Passwords do not match'); return; }
+    setPwErr(null); setBusy('pw');
+    const { error } = await createClient().auth.updateUser({ password: pw });
+    setBusy(null);
+    if (error) { setPwErr('Could not update the password. Sign in again and retry.'); return; }
+    setPw(''); setPw2(''); toast('ok', 'Password updated');
+  };
+  const others = async () => { setBusy('others'); const { error } = await createClient().auth.signOut({ scope: 'others' }); setBusy(null); error ? toast('error', 'Could not sign out other sessions.') : toast('ok', 'Signed out of other devices'); };
+  return (
+    <div className="space-y-6">
+      <Panel>
+        <div><h2 className="font-sans text-base font-semibold">Your data</h2><p className="mt-1 text-sm text-muted">Your habits are private to your account and are never visible to other users.</p></div>
+        <Button loading={busy === 'export'} onClick={exportData}>Export my data (JSON)</Button>
+      </Panel>
+      <Panel>
+        <h2 className="font-sans text-base font-semibold">Password</h2>
+        <Field label="New password" error={pwErr ?? undefined}>{(id, a) => <PasswordInput id={id} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} {...a} />}</Field>
+        <Field label="Confirm new password">{(id) => <PasswordInput id={id} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />}</Field>
+        <Button loading={busy === 'pw'} onClick={changePw} disabled={!pw}>Update password</Button>
+      </Panel>
+      <Panel>
+        <h2 className="font-sans text-base font-semibold">Sessions</h2>
+        <Button loading={busy === 'others'} onClick={others}>Sign out of other devices</Button>
+        <p className="text-sm text-muted"><Link href="/privacy" className="underline underline-offset-4 hover:text-fg">Privacy policy</Link></p>
+      </Panel>
+    </div>
+  );
+}
+
+function Account() {
+  const { profile } = useApp();
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const del = async () => {
+    setBusy(true);
+    const res = await fetch('/api/account/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm }) });
+    if (!res.ok) { setBusy(false); toast('error', res.status === 429 ? 'Too many attempts. Try again later.' : 'Could not delete the account. Check the email address and try again.'); return; }
+    await createClient().auth.signOut();
+    router.replace('/'); router.refresh();
+  };
+  return (
+    <>
+      <Panel>
+        <div><h2 className="font-sans text-base font-semibold">Delete account</h2><p className="mt-1 text-sm text-muted">Permanently deletes your account, habits and all records. This cannot be undone. Export your data first if you want a copy.</p></div>
+        <Button variant="danger" onClick={() => setOpen(true)}>Delete account</Button>
+      </Panel>
+      <ConfirmDialog open={open} onClose={() => { setOpen(false); setConfirm(''); }} onConfirm={del} loading={busy} danger title="Delete account" confirmLabel="Delete permanently"
+        message={<div className="space-y-3"><p>Type <span className="text-fg">{profile.email}</span> to confirm.</p><Input aria-label="Confirm email" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></div>} />
+    </>
+  );
+}
+
+export default function SettingsSection() {
+  const { section } = useParams<{ section: string }>();
+  if (!SECTIONS.some(([k]) => k === section)) notFound();
+  const Body = { personal: Personal, appearance: Appearance, notifications: Notifications, datetime: DateTime, privacy: Privacy, account: Account }[section]!;
+  return (
+    <div className="animate-rise">
+      <h1 className="serif mb-6 text-4xl sm:text-5xl">Settings</h1>
+      <div className="grid gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Settings" className="scroll-x -mx-4 flex gap-1 px-4 md:mx-0 md:flex-col md:px-0">
+          {SECTIONS.map(([k, l]) => <Link key={k} href={`/settings/${k}`} aria-current={k === section ? 'page' : undefined} className={cn('shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm', k === section ? 'bg-line/8 text-fg' : 'text-muted hover:text-fg')}>{l}</Link>)}
+        </nav>
+        <div className="max-w-xl"><Body /></div>
+      </div>
+    </div>
+  );
+}

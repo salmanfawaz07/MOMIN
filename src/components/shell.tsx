@@ -1,0 +1,141 @@
+'use client';
+import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Wordmark } from './brand';
+import { useApp } from './data';
+import { Popover } from './ui';
+import { minutesNowIn } from '@/lib/dates.ts';
+import { habitDayStates } from '@/lib/schedule.ts';
+import { createClient } from '@/lib/supabase/client';
+import { cn, initials } from '@/lib/utils';
+
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
+const SETTINGS = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']] as const;
+
+export function Avatar({ size = 32 }: { size?: number }) {
+  const { profile } = useApp();
+  return profile.avatar_url
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={profile.avatar_url} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
+    : <span aria-hidden className="flex items-center justify-center rounded-full bg-walnut text-[11px] font-semibold text-[#F4EFE7]" style={{ width: size, height: size }}>{initials(profile.display_name, profile.email ?? undefined)}</span>;
+}
+
+/** Reminders due today: scheduled habits that are still open and whose reminder time has passed or is upcoming. */
+function useReminders() {
+  const { habits, versionsBy, compsBy, today, now, profile, notif } = useApp();
+  return useMemo(() => {
+    const mins = minutesNowIn(profile.timezone, now);
+    const muted = new Set(notif.preferences.muted_habits ?? []);
+    const out: { id: string; name: string; time: string; due: boolean }[] = [];
+    for (const h of habits) {
+      if (h.status !== 'active' || muted.has(h.id)) continue;
+      const vs = versionsBy.get(h.id) ?? [];
+      const cell = habitDayStates(vs, compsBy.get(h.id) ?? new Map(), today, today, today, profile.week_start)[0];
+      if (cell.state !== 'pending') continue;
+      const t = [...vs].reverse().find((v) => v.effective_from <= today)?.reminder_time;
+      if (!t) continue;
+      const [hh, mm] = t.split(':').map(Number);
+      out.push({ id: h.id, name: h.name, time: t, due: hh * 60 + mm <= mins });
+    }
+    return out.sort((a, b) => (a.time < b.time ? -1 : 1));
+  }, [habits, versionsBy, compsBy, today, now, profile, notif]);
+}
+
+/** Fires browser notifications only when the user has enabled them AND granted permission. Works while MOMIN is open. */
+function ReminderNotifier() {
+  const { notif, today, now, profile, habits, versionsBy, compsBy } = useApp();
+  const fired = useRef(new Set<string>());
+  useEffect(() => {
+    if (!notif.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const mins = minutesNowIn(profile.timezone, now);
+    const fire = (key: string, body: string) => { if (fired.current.has(key)) return; fired.current.add(key); try { new Notification('MOMIN', { body, tag: key }); } catch { /* unsupported */ } };
+    const muted = new Set(notif.preferences.muted_habits ?? []);
+    let open = 0;
+    for (const h of habits) {
+      if (h.status !== 'active') continue;
+      const vs = versionsBy.get(h.id) ?? [];
+      const cell = habitDayStates(vs, compsBy.get(h.id) ?? new Map(), today, today, today, profile.week_start)[0];
+      if (cell.state !== 'pending') continue;
+      open++;
+      if (muted.has(h.id)) continue;
+      const t = [...vs].reverse().find((v) => v.effective_from <= today)?.reminder_time;
+      if (!t) continue;
+      const [hh, mm] = t.split(':').map(Number);
+      const due = hh * 60 + mm;
+      if (mins >= due && mins - due <= 5) fire(`${today}:${h.id}`, h.name);
+    }
+    const dt = notif.preferences.daily_time;
+    if (dt && open > 0) { const [hh, mm] = dt.split(':').map(Number); if (mins >= hh * 60 + mm && mins - (hh * 60 + mm) <= 5) fire(`${today}:daily`, String(open)); }
+  }, [notif, today, now, profile, habits, versionsBy, compsBy]);
+  return null;
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const router = useRouter();
+  const { profile, fmtTime } = useApp();
+  const reminders = useReminders();
+  const dueCount = reminders.filter((r) => r.due).length;
+  const signOut = async () => { await createClient().auth.signOut(); router.replace('/login'); router.refresh(); };
+
+  return (
+    <div className="min-h-[100dvh]">
+      <ReminderNotifier />
+      <header className="safe-t sticky top-0 z-30 border-b border-line/10 bg-bg/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6 md:h-16">
+          <Wordmark href="/home" className="text-lg" />
+          <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
+            {NAV.map(({ href, label }) => (
+              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('rounded-md px-3.5 py-2 text-sm transition', path === href ? 'bg-line/8 text-fg' : 'text-muted hover:text-fg')}>{label}</Link>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <Popover label="Notifications" trigger={({ toggle, ref, open }) => (
+              <button ref={ref} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Notifications${dueCount ? `, ${dueCount} due` : ''}`} className="relative rounded-md p-2.5 text-muted hover:bg-line/5 hover:text-fg">
+                <Bell className="h-[18px] w-[18px]" />
+                {dueCount > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gold" />}
+              </button>
+            )}>
+              {(close) => (
+                <div className="w-72 p-1">
+                  <p className="eyebrow px-2.5 py-2">Reminders today</p>
+                  {reminders.length === 0 ? <p className="px-2.5 pb-3 text-sm text-muted">No pending reminders.</p> : reminders.map((r) => (
+                    <Link key={r.id} href="/home" onClick={close} className="flex items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm hover:bg-line/5">
+                      <span className="truncate">{r.name}</span>
+                      <span className={cn('shrink-0 text-xs tabular-nums', r.due ? 'text-gold' : 'text-muted')}>{fmtTime(r.time)}</span>
+                    </Link>
+                  ))}
+                  <div className="mt-1 border-t border-line/10 pt-1"><Link href="/settings/notifications" onClick={close} className="block rounded-md px-2.5 py-2 text-sm text-muted hover:bg-line/5 hover:text-fg">Notification settings</Link></div>
+                </div>
+              )}
+            </Popover>
+            <Popover label="Profile menu" trigger={({ toggle, ref, open }) => (
+              <button ref={ref} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="Profile menu" className="rounded-full p-1 hover:bg-line/5"><Avatar /></button>
+            )}>
+              {(close) => (
+                <div>
+                  <div className="px-2.5 py-2"><p className="truncate text-sm font-medium">{profile.display_name || profile.email}</p><p className="truncate text-xs text-muted">{profile.email}</p></div>
+                  <div className="border-t border-line/10 py-1">
+                    {SETTINGS.map(([k, l]) => <Link key={k} role="menuitem" href={`/settings/${k}`} onClick={close} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><Settings2 className="h-3.5 w-3.5 text-muted" aria-hidden />{l}</Link>)}
+                    {profile.role === 'admin' && <Link role="menuitem" href="/admin/content" onClick={close} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><Shield className="h-3.5 w-3.5 text-muted" aria-hidden />Site content</Link>}
+                  </div>
+                  <div className="border-t border-line/10 pt-1"><button role="menuitem" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><LogOut className="h-3.5 w-3.5 text-muted" aria-hidden />Sign out</button></div>
+                </div>
+              )}
+            </Popover>
+          </div>
+        </div>
+      </header>
+      <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-16 md:pt-10">{children}</main>
+      <nav aria-label="Main" className="safe-b fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line/10 bg-bg/95 backdrop-blur md:hidden">
+        {NAV.map(({ href, label, Icon }) => (
+          <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px]', path === href ? 'text-gold' : 'text-muted')}>
+            <Icon className="h-5 w-5" aria-hidden />{label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
