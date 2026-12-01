@@ -9,10 +9,9 @@ const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
 const map = (...e: [string, CompletionLite][]) => new Map(e);
 
-test('habit descriptions allow up to 1000 characters', () => {
+test('habit descriptions have no application length cap', () => {
   const habit = { name: 'Test habit', habit_type: 'checkbox', recurrence_type: 'daily', start_date: '2026-11-30' };
-  assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(1000) }).success, true);
-  assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(1001) }).success, false);
+  assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(100_000) }).success, true);
 });
 
 test('date helpers are timezone-safe', () => {

@@ -25,9 +25,12 @@ async function guard<T>(fn: (c: Ctx) => Promise<T>, limit = 120): Promise<Action
   } catch (e) {
     if (e instanceof UserError) return { ok: false, error: e.message };
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? 'Invalid input' };
-    const code = (e as { code?: string })?.code;
+    const dbError = e as { code?: string; constraint?: string; message?: string };
     console.error('[action]', e);
-    return { ok: false, error: code === '23505' ? 'That already exists.' : 'Something went wrong. Please try again.' };
+    if (dbError.code === '23514' && (dbError.constraint === 'habits_description_check' || dbError.message?.includes('habits_description_check'))) {
+      return { ok: false, error: 'Run supabase/migrations/0005_habit_description_unlimited.sql in Supabase, then try saving the habit again.' };
+    }
+    return { ok: false, error: dbError.code === '23505' ? 'That already exists.' : 'Something went wrong. Please try again.' };
   }
 }
 // Untyped Supabase client: results are treated as `any` (DB constraints + RLS validate the real shape).

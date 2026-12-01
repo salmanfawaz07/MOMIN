@@ -7,7 +7,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 export const habitSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1, 'Name is required').max(80),
-  description: z.string().trim().max(1000).default(''),
+  description: z.string().trim().default(''),
   category_id: z.string().uuid().nullable().default(null),
   new_category: z.string().trim().max(40).default(''),
   icon: z.string().max(40).nullable().default(null),

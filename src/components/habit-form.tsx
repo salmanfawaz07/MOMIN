@@ -50,7 +50,7 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={saving} onClick={handleSubmit(submit)}>Save</Button></>}>
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
         <Field label="Habit name" error={err('name')}>{(id, a) => <Input id={id} maxLength={80} data-autofocus {...a} {...register('name')} />}</Field>
-        <Field label="Description" error={err('description')}>{(id, a) => <Textarea id={id} maxLength={1000} {...a} {...register('description')} />}</Field>
+        <Field label="Description" error={err('description')}>{(id, a) => <Textarea id={id} {...a} {...register('description')} />}</Field>
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Category" error={err('category_id') ?? err('new_category')}>

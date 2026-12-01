@@ -82,7 +82,7 @@ create table public.habits (
   user_id uuid not null references public.profiles(id) on delete cascade,
   category_id uuid,
   name text not null check (char_length(btrim(name)) between 1 and 80),
-  description text not null default '' check (char_length(description) <= 1000),
+  description text not null default '',
   icon text,
   habit_type text not null default 'checkbox' check (habit_type in ('checkbox', 'numeric', 'duration')),
   target_value numeric check (target_value is null or target_value > 0),   -- numeric: units, duration: minutes
