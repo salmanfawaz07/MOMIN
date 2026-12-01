@@ -1,5 +1,5 @@
 'use client';
-import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield, UsersRound } from 'lucide-react';
+import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -11,7 +11,7 @@ import { habitDayStates } from '@/lib/schedule.ts';
 import { createClient } from '@/lib/supabase/client';
 import { cn, initials } from '@/lib/utils';
 
-const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }, { href: '/community', label: 'Community', Icon: UsersRound }];
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
 const SETTINGS = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']] as const;
 
 export function Avatar({ size = 32 }: { size?: number }) {
