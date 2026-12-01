@@ -4,40 +4,59 @@
 
 /* Design tokens (RGB channels so Tailwind alpha modifiers work). Dark is the default. */
 :root, [data-theme='dark'] {
-  --bg: 32 27 25;          /* deep charcoal #201B19 */
-  --surface: 41 34 31;
-  --elevated: 52 43 38;
-  --walnut: 73 52 45;      /* walnut #49342D */
-  --fg: 244 239 231;       /* warm ivory #F4EFE7 */
-  --muted: 163 152 141;
-  --gold: 185 154 80;      /* muted gold #B99A50 */
-  --gold-ink: 32 27 25;
-  --line: 244 239 231;     /* used at low alpha */
-  --danger: 205 112 94;
-  --ok: 150 168 110;
+  --bg: 9 10 12;
+  --surface: 22 23 27;
+  --elevated: 30 31 35;
+  --fg: 242 243 245;
+  --muted: 158 161 168;
+  --accent: 16 185 129;
+  --accent-ink: 3 20 14;
+  /* Strong variants keep text and data marks legible on white surfaces. */
+  --accent-strong: 16 185 129;
+  --sky: 56 189 248;
+  --sky-strong: 56 189 248;
+  --violet: 167 139 250;
+  --violet-strong: 167 139 250;
+  --amber: 245 158 11;
+  --amber-strong: 245 158 11;
+  --line: 255 255 255;
+  --danger: 248 113 113;
+  --ok: 16 185 129;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --bg: 244 239 231;
-  --surface: 250 247 241;
-  --elevated: 255 253 249;
-  --walnut: 73 52 45;
-  --fg: 32 27 25;
-  --muted: 112 98 88;
-  --gold: 133 104 38;
-  --gold-ink: 250 247 241;
-  --line: 73 52 45;
-  --danger: 168 72 56;
-  --ok: 96 118 58;
+  --bg: 255 255 255;
+  --surface: 255 255 255;
+  --elevated: 248 249 251;
+  --fg: 20 21 24;
+  --muted: 99 102 109;
+  --accent: 16 185 129;
+  --accent-ink: 3 20 14;
+  --accent-strong: 4 120 87;
+  --sky: 56 189 248;
+  --sky-strong: 3 105 161;
+  --violet: 167 139 250;
+  --violet-strong: 109 40 217;
+  --amber: 245 158 11;
+  --amber-strong: 180 83 9;
+  --line: 25 27 31;
+  --danger: 185 28 28;
+  --ok: 4 120 87;
   color-scheme: light;
 }
 html { background: rgb(var(--bg)); }
-body { @apply bg-bg font-sans text-fg antialiased; font-feature-settings: 'ss01', 'cv11'; }
+body {
+  @apply font-sans text-fg antialiased;
+  background-color: rgb(var(--bg));
+  background-image: radial-gradient(ellipse at 88% -8%, rgb(var(--line) / 0.045), transparent 42%), radial-gradient(ellipse at -8% 32%, rgb(var(--line) / 0.025), transparent 38%);
+  background-attachment: fixed;
+  font-feature-settings: 'ss01', 'cv11';
+}
 h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
-::selection { background: rgb(var(--gold) / 0.35); }
-:focus-visible { outline: 2px solid rgb(var(--gold) / 0.8); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgb(var(--accent) / 0.24); }
+:focus-visible { outline: 2px solid rgb(var(--accent-strong) / 0.8); outline-offset: 2px; border-radius: 4px; }
 @layer components {
-  .card { @apply rounded-lg border border-line/10 bg-surface; }
+  .card { @apply rounded-xl border border-line/10 bg-surface/75 shadow-soft backdrop-blur-xl; }
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-muted; }
   .hairline { @apply border-line/10; }
   .scroll-x { overflow-x: auto; scrollbar-width: thin; }

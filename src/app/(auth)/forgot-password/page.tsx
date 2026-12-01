@@ -32,7 +32,7 @@ export default function Page() {
           <Button type="submit" variant="primary" className="w-full" loading={isSubmitting}>Send reset link</Button>
         </form>
       )}
-      <p className="mt-5 text-sm"><Link href="/login" className="text-gold hover:underline">Login</Link></p>
+      <p className="mt-5 text-sm"><Link href="/login" className="text-accent hover:underline">Login</Link></p>
     </div>
   );
 }

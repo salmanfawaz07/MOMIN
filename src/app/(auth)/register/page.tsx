@@ -40,7 +40,7 @@ export default function Page() {
       <p className="text-sm text-muted">A verification link was sent to <span className="text-fg">{sent}</span>.</p>
       <div className="mt-6 flex items-center justify-between">
         <Button onClick={resend} disabled={cooldown > 0}>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}</Button>
-        <Link href="/login" className="text-sm text-gold hover:underline">Login</Link>
+        <Link href="/login" className="text-sm text-accent hover:underline">Login</Link>
       </div>
     </div>
   );
@@ -62,7 +62,7 @@ export default function Page() {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <Button type="submit" variant="primary" className="w-full" loading={isSubmitting}>Sign Up</Button>
       </form>
-      <p className="mt-5 text-sm text-muted"><Link href="/login" className="text-gold hover:underline">Login</Link></p>
+      <p className="mt-5 text-sm text-muted"><Link href="/login" className="text-accent hover:underline">Login</Link></p>
     </div>
   );
 }

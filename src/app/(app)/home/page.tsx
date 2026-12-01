@@ -58,24 +58,26 @@ export default function HomePage() {
       {loading ? (
         <div className="grid gap-6 lg:grid-cols-3"><Skeleton className="h-44 lg:col-span-2" /><Skeleton className="h-44" /><Skeleton className="h-72 lg:col-span-2" /><Skeleton className="h-72" /></div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <section aria-label="Daily progress" className="card flex flex-wrap items-center gap-8 p-6 lg:col-span-2">
-            <ProgressRing value={ratio} size={132} stroke={7}><span className="serif text-4xl tabular-nums">{Math.round(ratio * 100)}<span className="text-lg text-muted">%</span></span></ProgressRing>
-            <dl className="grid flex-1 grid-cols-3 gap-4 text-center sm:text-left">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-3">
+          <section aria-label="Daily progress" className="card min-w-0 grid grid-cols-1 gap-5 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8 sm:p-6 lg:col-span-2">
+            <div className="justify-self-center sm:justify-self-start">
+              <ProgressRing value={ratio} size={120} stroke={7}><span className="serif text-4xl tabular-nums">{Math.round(ratio * 100)}<span className="text-lg text-muted">%</span></span></ProgressRing>
+            </div>
+            <dl className="grid min-w-0 grid-cols-3 gap-2 text-center sm:gap-4 sm:text-left">
               {[['Completed', completed], ['Remaining', remaining], ['Scheduled', total]].map(([k, v]) => (
-                <div key={k as string}><dd className="serif text-4xl tabular-nums">{v}</dd><dt className="eyebrow mt-1">{k}</dt></div>
+                <div key={k as string} className="min-w-0"><dd className="serif text-3xl tabular-nums sm:text-4xl">{v}</dd><dt className="eyebrow mt-1 text-[9px] sm:text-[11px]">{k}</dt></div>
               ))}
             </dl>
             {partial > 0 && <p className="basis-full text-xs text-muted">{partial} partially completed</p>}
           </section>
 
-          <section aria-label="Current streak" className="card p-6">
-            <div className="flex items-center gap-2 text-muted"><Flame className="h-4 w-4 text-gold" aria-hidden /><span className="eyebrow">Current streak</span></div>
-            <p className="serif mt-3 text-5xl tabular-nums">{overall.current}<span className="ml-2 text-base text-muted">{overall.current === 1 ? 'day' : 'days'}</span></p>
+          <section aria-label="Current streak" className="card min-w-0 p-6">
+            <div className="flex items-center gap-2 text-muted"><Flame className="h-4 w-4 text-accent-strong" aria-hidden /><span className="eyebrow">Current streak</span></div>
+            <p className="serif mt-3 text-5xl tabular-nums text-accent-strong">{overall.current}<span className="ml-2 text-base text-muted">{overall.current === 1 ? 'day' : 'days'}</span></p>
             <p className="mt-2 text-xs text-muted">Longest {overall.longest} {overall.longest === 1 ? 'day' : 'days'}</p>
           </section>
 
-          <section aria-label="Today's habits" className="space-y-3 lg:col-span-2">
+          <section aria-label="Today's habits" className="min-w-0 space-y-3 lg:col-span-2">
             {habits.length === 0 ? (
               <EmptyState title="No habits yet" action={<Button variant="primary" onClick={() => openForm(null)}>Add habit</Button>} />
             ) : total === 0 ? (
@@ -85,10 +87,10 @@ export default function HomePage() {
             )}
           </section>
 
-          <div className="space-y-6">
-            <section aria-label="This week" className="card p-5">
+          <div className="min-w-0 space-y-6">
+            <section aria-label="This week" className="card min-w-0 p-5">
               <h2 className="eyebrow mb-4">This week</h2>
-              <ol className="grid grid-cols-7 gap-1.5">
+              <ol className="grid min-w-0 grid-cols-7 gap-1.5">
                 {week.map(({ date, agg }) => {
                   const resolved = agg ? agg.completed + agg.partial + agg.missed : 0;
                   const r = resolved ? agg!.completed / resolved : null;
@@ -96,14 +98,14 @@ export default function HomePage() {
                   return (
                     <li key={date} className="flex flex-col items-center gap-1.5" aria-label={`${fmtDate(date)}: ${future ? 'upcoming' : r == null ? 'nothing scheduled' : `${Math.round(r * 100)} percent`}`}>
                       <span className="text-[10px] uppercase text-muted">{WEEKDAY_SHORT[dow(date)].slice(0, 2)}</span>
-                      <span className="flex h-16 w-full items-end overflow-hidden rounded bg-line/5"><span className={cn('w-full rounded transition-all duration-500', date === today ? 'bg-gold' : 'bg-gold/55')} style={{ height: `${future || r == null ? 0 : Math.max(r * 100, 4)}%` }} /></span>
-                      <span className={cn('text-[11px] tabular-nums', date === today ? 'text-gold' : 'text-muted')}>{date.slice(8)}</span>
+                      <span className="flex h-16 w-full items-end overflow-hidden rounded bg-line/5"><span className={cn('w-full rounded transition-all duration-500', date === today ? 'bg-accent-strong' : 'bg-accent-strong/75')} style={{ height: `${future || r == null ? 0 : Math.max(r * 100, 4)}%` }} /></span>
+                      <span className={cn('text-[11px] tabular-nums', date === today ? 'text-accent-strong' : 'text-muted')}>{date.slice(8)}</span>
                     </li>
                   );
                 })}
               </ol>
             </section>
-            <section aria-label="Recently completed" className="card p-5">
+            <section aria-label="Recently completed" className="card min-w-0 p-5">
               <h2 className="eyebrow mb-3">Recently completed</h2>
               {recent.length === 0 ? <p className="text-sm text-muted">Nothing completed yet.</p> : (
                 <ul className="divide-y divide-line/10">{recent.map((r, i) => <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="truncate">{r.habit.name}</span><span className="shrink-0 text-xs tabular-nums text-muted">{fmtDate(r.date)}</span></li>)}</ul>

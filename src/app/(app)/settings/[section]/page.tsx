@@ -119,7 +119,7 @@ function Notifications() {
   const setMuted = (id: string, on: boolean) => { const s = new Set(muted); on ? s.delete(id) : s.add(id); persist({ ...notif, preferences: { ...notif.preferences, muted_habits: [...s] } }); };
   return (
     <Panel>
-      <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className="text-xs text-muted">{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
+      <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className={perm === 'granted' ? 'text-xs text-accent-strong' : perm === 'default' || perm === 'denied' ? 'text-xs text-amber-strong' : 'text-xs text-muted'}>{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
       <Field label="Daily reminder time (optional)">{(id) => <div className="flex gap-2"><Input id={id} type="time" className="w-40" value={notif.preferences.daily_time ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, daily_time: e.target.value || null } })} /></div>}</Field>
       <div>
         <p className="mb-2 text-[13px] font-medium">Per-habit reminders</p>
@@ -211,11 +211,11 @@ export default function SettingsSection() {
   return (
     <div className="animate-rise">
       <h1 className="serif mb-6 text-4xl sm:text-5xl">Settings</h1>
-      <div className="grid gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Settings" className="scroll-x -mx-4 flex gap-1 px-4 md:mx-0 md:flex-col md:px-0">
+      <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Settings" className="scroll-x -mx-4 flex min-w-0 gap-1 px-4 md:mx-0 md:flex-col md:px-0">
           {SECTIONS.map(([k, l]) => <Link key={k} href={`/settings/${k}`} aria-current={k === section ? 'page' : undefined} className={cn('shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm', k === section ? 'bg-line/8 text-fg' : 'text-muted hover:text-fg')}>{l}</Link>)}
         </nav>
-        <div className="max-w-xl"><Body /></div>
+        <div className="min-w-0 max-w-xl"><Body /></div>
       </div>
     </div>
   );

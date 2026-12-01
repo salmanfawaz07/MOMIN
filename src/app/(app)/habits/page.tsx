@@ -51,7 +51,7 @@ export default function HabitsPage() {
 
   if (error) return <ErrorState message={error} onRetry={() => reload('all')} />;
   return (
-    <div className="animate-rise space-y-6">
+    <div className="animate-rise min-w-0 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="serif text-4xl sm:text-5xl">Habits</h1>
         <Button variant="primary" onClick={() => open(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
@@ -67,15 +67,15 @@ export default function HabitsPage() {
           habits.length === 0 ? <EmptyState title="No habits yet" action={<Button variant="primary" onClick={() => open(null)}>Add habit</Button>} />
             : <EmptyState title="No matching habits" action={<Button onClick={() => { setQ(''); setCat(''); }}>Clear filters</Button>} />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
             {list.map((h) => {
               const s = streaks.get(h.id)!;
               const v = latest(h.id);
               const category = categories.find((c) => c.id === h.category_id)?.name;
               return (
-                <li key={h.id} className={cn('card flex flex-col gap-4 p-5', h.status !== 'active' && 'opacity-80')}>
+                <li key={h.id} className={cn('card min-w-0 flex flex-col gap-4 p-5', h.status !== 'active' && 'opacity-80')}>
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-walnut/60 text-gold"><HabitIcon name={h.icon} className="h-4 w-4" /></span>
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line/10 bg-line/5 text-accent-strong"><HabitIcon name={h.icon} className="h-4 w-4" /></span>
                     <div className="min-w-0 flex-1">
                       <h2 className="truncate font-sans text-base font-semibold">{h.name}</h2>
                       {h.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{h.description}</p>}
@@ -93,7 +93,7 @@ export default function HabitsPage() {
                       }}
                     </Popover>
                   </div>
-                  <dl className="grid grid-cols-3 gap-3 border-t border-line/10 pt-4 text-sm">
+                  <dl className="grid min-w-0 grid-cols-3 gap-3 border-t border-line/10 pt-4 text-sm">
                     <div><dt className="eyebrow">Schedule</dt><dd className="mt-1">{scheduleSummary(v, profile.week_start)}</dd></div>
                     <div><dt className="eyebrow">Type</dt><dd className="mt-1 capitalize">{h.habit_type}{h.target_value ? <span className="text-muted"> · {h.target_value}{h.habit_type === 'duration' ? ' min' : h.unit ? ` ${h.unit}` : ''}</span> : null}</dd></div>
                     <div><dt className="eyebrow">Streak</dt><dd className="mt-1 tabular-nums">{s.current} <span className="text-muted">/ {s.longest} {s.unit === 'week' ? 'wk' : 'd'}</span></dd></div>

@@ -49,12 +49,12 @@ function DurationControl({ habit, seconds, onCommit, withTimer }: { habit: Habit
   const commitManual = () => { const m = Number(minutes); if (Number.isFinite(m) && m >= 0 && Math.round(m * 60) !== seconds) onCommit(Math.min(86400, Math.round(m * 60))); };
   return (
     <div className="flex items-center gap-2">
-      {start != null ? <span className="min-w-[64px] text-right font-medium tabular-nums text-gold" aria-live="off">{fmtDuration(seconds + elapsed)}</span> : (
+      {start != null ? <span className="min-w-[64px] text-right font-medium tabular-nums text-accent-strong" aria-live="off">{fmtDuration(seconds + elapsed)}</span> : (
         <div className="flex items-center gap-1.5"><Input aria-label={`${habit.name} minutes`} type="number" inputMode="decimal" min={0} step="any" value={minutes} onChange={(e) => setMinutes(e.target.value)} onBlur={commitManual} onKeyDown={(e) => e.key === 'Enter' && commitManual()} className="h-9 w-20 px-2 text-center tabular-nums" /><span className="text-xs text-muted">min</span></div>
       )}
       {withTimer && (start == null
         ? <button type="button" onClick={begin} aria-label={`Start timer for ${habit.name}`} className="flex h-9 w-9 items-center justify-center rounded-md border border-line/15 hover:bg-line/5"><Play className="h-4 w-4" /></button>
-        : <button type="button" onClick={stop} aria-label={`Stop timer for ${habit.name}`} className="flex h-9 w-9 items-center justify-center rounded-md bg-gold text-gold-ink"><Square className="h-3.5 w-3.5 fill-current" /></button>)}
+        : <button type="button" onClick={stop} aria-label={`Stop timer for ${habit.name}`} className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-ink"><Square className="h-3.5 w-3.5 fill-current" /></button>)}
     </div>
   );
 }
@@ -76,13 +76,13 @@ export function HabitRow({ habit, date, cell, weekly, onEdit, withTimer = true }
   const tt = targetText(habit, c);
   const meta = [cat, time ? fmtTime(time) : null, tt, weekly ? `${weekly.done}/${weekly.target} this week` : null, partial ? 'Partial' : null].filter(Boolean);
   return (
-    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-line/10 bg-surface px-4 py-3.5 transition', done && 'bg-surface/60')}>
+    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line/10 bg-surface/65 px-4 py-3.5 shadow-soft backdrop-blur-xl transition', done && 'bg-surface/45')}>
       <button type="button" onClick={toggle} disabled={busy} role="checkbox" aria-checked={done ? true : partial ? 'mixed' : false} aria-label={`${habit.name}: ${done ? 'completed' : partial ? 'partially completed' : 'not completed'}`}
-        className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition disabled:opacity-60', done ? 'border-gold bg-gold text-gold-ink' : partial ? 'border-gold bg-gold/25 text-gold' : 'border-line/25 text-transparent hover:border-gold/70 hover:text-gold/60')}>
+        className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition disabled:opacity-60', done ? 'border-accent-strong bg-accent text-accent-ink' : partial ? 'border-amber-strong bg-amber/15 text-amber-strong' : 'border-line/25 text-transparent hover:border-amber-strong/70 hover:text-amber-strong/60')}>
         <Check className="h-[18px] w-[18px]" strokeWidth={2.5} />
       </button>
       <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
-        <HabitIcon name={habit.icon} className="h-4 w-4 shrink-0 text-gold/80" />
+        <HabitIcon name={habit.icon} className="h-4 w-4 shrink-0 text-accent-strong/80" />
         <div className="min-w-0">
           <p className={cn('truncate font-medium', done && 'text-muted line-through decoration-line/30')}>{habit.name}</p>
           {meta.length > 0 && <p className="truncate text-xs text-muted">{meta.join(' · ')}</p>}

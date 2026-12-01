@@ -30,7 +30,7 @@ export default function Page() {
     <div className="card p-7 shadow-soft" role="alert">
       <h1 className="serif mb-3 text-3xl">Link expired</h1>
       <p className="text-sm text-muted">This reset link is invalid or has expired.</p>
-      <Link href="/forgot-password" className="mt-5 inline-block text-sm text-gold hover:underline">Request a new link</Link>
+      <Link href="/forgot-password" className="mt-5 inline-block text-sm text-accent hover:underline">Request a new link</Link>
     </div>
   );
   return (

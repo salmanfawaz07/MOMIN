@@ -3,10 +3,17 @@ import assert from 'node:assert/strict';
 import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth } from '../src/lib/dates.ts';
 import { aggregateDays, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
+import { habitSchema } from '../src/lib/schemas.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
 const map = (...e: [string, CompletionLite][]) => new Map(e);
+
+test('habit descriptions allow up to 1000 characters', () => {
+  const habit = { name: 'Test habit', habit_type: 'checkbox', recurrence_type: 'daily', start_date: '2026-11-30' };
+  assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(1000) }).success, true);
+  assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(1001) }).success, false);
+});
 
 test('date helpers are timezone-safe', () => {
   const t = new Date(Date.UTC(2026, 10, 27, 20, 0)); // 20:00 UTC

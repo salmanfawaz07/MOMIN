@@ -50,7 +50,7 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={saving} onClick={handleSubmit(submit)}>Save</Button></>}>
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
         <Field label="Habit name" error={err('name')}>{(id, a) => <Input id={id} maxLength={80} data-autofocus {...a} {...register('name')} />}</Field>
-        <Field label="Description" error={err('description')}>{(id, a) => <Textarea id={id} maxLength={500} {...a} {...register('description')} />}</Field>
+        <Field label="Description" error={err('description')}>{(id, a) => <Textarea id={id} maxLength={1000} {...a} {...register('description')} />}</Field>
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Category" error={err('category_id') ?? err('new_category')}>
@@ -65,9 +65,9 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
           <legend className="mb-1.5 text-[13px] font-medium">Icon</legend>
           <Controller control={control} name="icon" render={({ field }) => (
             <div className="grid grid-cols-8 gap-1.5" role="radiogroup" aria-label="Icon">
-              <button type="button" role="radio" aria-checked={!field.value} onClick={() => field.onChange(null)} className={cn('flex h-9 items-center justify-center rounded-md border text-[10px] text-muted', !field.value ? 'border-gold text-gold' : 'border-line/10 hover:bg-line/5')}>None</button>
+              <button type="button" role="radio" aria-checked={!field.value} onClick={() => field.onChange(null)} className={cn('flex h-9 items-center justify-center rounded-md border text-[10px] text-muted', !field.value ? 'border-accent-strong text-accent-strong' : 'border-line/10 hover:bg-line/5')}>None</button>
               {Object.keys(HABIT_ICONS).map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={field.value === k} aria-label={k} onClick={() => field.onChange(k)} className={cn('flex h-9 items-center justify-center rounded-md border', field.value === k ? 'border-gold text-gold' : 'border-line/10 text-muted hover:bg-line/5 hover:text-fg')}><HabitIcon name={k} className="h-4 w-4" /></button>
+                <button key={k} type="button" role="radio" aria-checked={field.value === k} aria-label={k} onClick={() => field.onChange(k)} className={cn('flex h-9 items-center justify-center rounded-md border', field.value === k ? 'border-accent-strong text-accent-strong' : 'border-line/10 text-muted hover:bg-line/5 hover:text-fg')}><HabitIcon name={k} className="h-4 w-4" /></button>
               ))}
             </div>
           )} />
@@ -88,7 +88,7 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
             <Controller control={control} name="selected_days" render={({ field }) => (
               <div>
                 <div className="flex gap-1" role="group" aria-label="Selected weekdays">
-                  {weekdayOrder(profile.week_start).map((d) => { const on = (field.value ?? []).includes(d); return <button key={d} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value ?? []).filter((x: number) => x !== d) : [...(field.value ?? []), d])} className={cn('h-9 flex-1 rounded-md border text-xs', on ? 'border-gold bg-gold text-gold-ink' : 'border-line/15 text-muted hover:bg-line/5')}>{WEEKDAY_SHORT[d]}</button>; })}
+                  {weekdayOrder(profile.week_start).map((d) => { const on = (field.value ?? []).includes(d); return <button key={d} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value ?? []).filter((x: number) => x !== d) : [...(field.value ?? []), d])} className={cn('h-9 flex-1 rounded-md border text-xs', on ? 'border-accent-strong bg-accent text-accent-ink' : 'border-line/15 text-muted hover:bg-line/5')}>{WEEKDAY_SHORT[d]}</button>; })}
                 </div>
                 {err('selected_days') && <p role="alert" className="mt-1.5 text-xs text-danger">{err('selected_days')}</p>}
               </div>

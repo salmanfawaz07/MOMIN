@@ -36,12 +36,12 @@ export function Onboarding({ initialName }: { initialName: string }) {
   const next = () => { setError(null); if (step === 3 && hName.trim() && hType !== 'checkbox' && !(Number(hTarget) > 0)) { setError('Enter a target greater than 0, or leave the name empty to skip.'); return; } last ? finish() : setStep(step + 1); };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col" style={{ background: 'radial-gradient(900px 600px at 85% 0%, rgb(185 154 80 / .10), transparent 60%), rgb(var(--bg))' }}>
+    <div className="flex min-h-[100dvh] flex-col" style={{ background: 'radial-gradient(900px 600px at 85% 0%, rgb(var(--line) / .04), transparent 60%), rgb(var(--bg))' }}>
       <header className="safe-t px-6 py-6 sm:px-12"><Wordmark href="/onboarding" /></header>
       <main className="flex flex-1 items-center justify-center px-4 pb-16">
         <div className="card w-full max-w-md animate-rise p-7 shadow-soft">
           <div className="mb-6 flex items-center gap-1.5" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-            {STEPS.map((s, i) => <span key={s} className={cn('h-[2px] flex-1 rounded', i <= step ? 'bg-gold' : 'bg-line/15')} />)}
+            {STEPS.map((s, i) => <span key={s} className={cn('h-[2px] flex-1 rounded', i <= step ? 'bg-accent-strong' : 'bg-line/15')} />)}
           </div>
           <p className="eyebrow mb-1">{step + 1} / {STEPS.length}</p>
           <h1 className="serif mb-6 text-3xl">{STEPS[step]}</h1>

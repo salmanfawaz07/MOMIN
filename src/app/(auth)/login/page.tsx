@@ -43,12 +43,12 @@ function Form() {
         <Field label="Email" error={errors.email?.message}>{(id, a) => <Input id={id} type="email" autoComplete="email" inputMode="email" {...a} {...register('email')} />}</Field>
         <Field label="Password" error={errors.password?.message}>{(id, a) => <PasswordInput id={id} autoComplete="current-password" {...a} {...register('password')} />}</Field>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        {unverified && <button type="button" onClick={resend} className="text-sm text-gold underline underline-offset-4">Resend verification email</button>}
+        {unverified && <button type="button" onClick={resend} className="text-sm text-accent underline underline-offset-4">Resend verification email</button>}
         <Button type="submit" variant="primary" className="w-full" loading={isSubmitting}>Login</Button>
       </form>
       <div className="mt-5 flex items-center justify-between text-sm text-muted">
         <Link href="/forgot-password" className="hover:text-fg">Forgot password?</Link>
-        <Link href="/register" className="text-gold hover:underline">Sign Up</Link>
+        <Link href="/register" className="text-accent hover:underline">Sign Up</Link>
       </div>
     </div>
   );

@@ -6,11 +6,17 @@ import { Wordmark } from './brand';
 import { cn } from '@/lib/utils';
 
 export interface Slide { position: number; label: string; heading: string; description: string; background_image_url: string }
-const BGS = [
-  'radial-gradient(1200px 720px at 80% 8%, rgb(185 154 80 / .20), transparent 60%), radial-gradient(900px 640px at 6% 104%, rgb(73 52 45 / .95), transparent 66%), #201B19',
-  'radial-gradient(1000px 800px at 92% 92%, rgb(185 154 80 / .17), transparent 60%), radial-gradient(1100px 720px at -4% 18%, rgb(73 52 45 / .88), transparent 62%), #1d1816',
-  'radial-gradient(900px 900px at 62% -12%, rgb(73 52 45 / .95), transparent 64%), radial-gradient(720px 520px at 104% 72%, rgb(185 154 80 / .15), transparent 60%), #1b1614',
-  'radial-gradient(1200px 640px at 18% 112%, rgb(185 154 80 / .19), transparent 62%), radial-gradient(900px 720px at 102% -2%, rgb(73 52 45 / .92), transparent 64%), #201B19',
+const BACKGROUNDS = [
+  '/images/landing/sunrise-mountains.jpg',
+  '/images/landing/forest-rays.jpg',
+  '/images/landing/modern-architecture.jpg',
+  '/images/landing/starry-night.jpg',
+];
+const LIGHTING = [
+  'radial-gradient(ellipse at 73% 16%, rgb(245 194 116 / .34), transparent 44%), linear-gradient(90deg, rgb(19 17 17 / .76) 0%, rgb(19 17 17 / .43) 52%, rgb(19 17 17 / .06) 100%), linear-gradient(0deg, rgb(19 17 17 / .62), transparent 54%)',
+  'radial-gradient(ellipse at 76% 34%, rgb(122 173 116 / .2), transparent 48%), linear-gradient(90deg, rgb(10 19 15 / .78) 0%, rgb(10 19 15 / .42) 54%, rgb(10 19 15 / .08) 100%), linear-gradient(0deg, rgb(10 19 15 / .68), transparent 56%)',
+  'radial-gradient(ellipse at 78% 16%, rgb(243 218 175 / .16), transparent 44%), linear-gradient(90deg, rgb(23 21 20 / .75) 0%, rgb(23 21 20 / .42) 54%, rgb(23 21 20 / .08) 100%), linear-gradient(0deg, rgb(23 21 20 / .65), transparent 56%)',
+  'radial-gradient(ellipse at 74% 14%, rgb(123 151 209 / .2), transparent 46%), linear-gradient(90deg, rgb(8 14 29 / .8) 0%, rgb(8 14 29 / .44) 54%, rgb(8 14 29 / .1) 100%), linear-gradient(0deg, rgb(8 14 29 / .7), transparent 58%)',
 ];
 const INTERVAL = 8000;
 
@@ -46,77 +52,84 @@ export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signed
 
   const by = new Map(slides.map((s) => [s.position, s]));
   return (
-    <div data-theme="dark" className="relative h-[100dvh] min-h-[560px] w-full overflow-hidden bg-bg text-fg"
+    <div data-theme="dark" className="relative h-[100dvh] min-h-[560px] w-full overflow-hidden bg-[#121312] text-[#F4EFE7]"
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
       onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (!s) return; const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(i + (dx < 0 ? 1 : -1)); }}>
-      {/* Backgrounds: stacked layers cross-fade */}
-      {[0, 1, 2, 3].map((k) => {
-        const img = by.get(k + 1)?.background_image_url;
+      {BACKGROUNDS.map((fallback, k) => {
+        const active = i === k;
+        const img = by.get(k + 1)?.background_image_url || fallback;
         return (
-          <div key={k} aria-hidden className={cn('absolute inset-0 transition-opacity duration-[1200ms] ease-in-out', i === k ? 'opacity-100' : 'opacity-0')} style={{ background: BGS[k] }}>
+          <div key={k} aria-hidden className={cn('absolute inset-0 overflow-hidden transition-opacity duration-[1200ms] ease-in-out', active ? 'opacity-100' : 'opacity-0')}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {img && <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" />}
-            {img && <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/55 to-transparent" />}
+            <img src={img} alt="" className={cn('absolute inset-0 h-full w-full object-cover transition-transform duration-[12000ms] ease-out', active ? 'scale-105' : 'scale-100')} />
+            <div className="absolute inset-0" style={{ backgroundImage: LIGHTING[k] }} />
           </div>
         );
       })}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg/70 via-transparent to-bg/30" />
 
-      <header className="safe-t absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-6 sm:px-12">
-        <Wordmark />
-        <nav aria-label="Account" className="flex items-center gap-2">
-          {signedIn ? (
-            <Link href="/home" className="inline-flex h-10 items-center rounded-md bg-gold px-5 text-sm font-medium text-gold-ink hover:brightness-110">Open app</Link>
-          ) : (
-            <>
-              <Link href="/login" className="inline-flex h-10 items-center rounded-md px-4 text-sm text-fg/90 hover:bg-line/10">Login</Link>
-              <Link href="/register" className="inline-flex h-10 items-center rounded-md border border-gold/60 px-5 text-sm font-medium text-gold hover:bg-gold hover:text-gold-ink">Sign Up</Link>
-            </>
-          )}
-        </nav>
+      <header className="safe-t absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-8 sm:pt-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/25 px-4 py-3 shadow-[0_12px_48px_rgb(0_0_0_/_0.18)] backdrop-blur-xl sm:px-6">
+          <Wordmark />
+          <nav aria-label="Account" className="flex items-center gap-1.5 sm:gap-2">
+            {signedIn ? (
+              <Link href="/home" className="inline-flex h-10 items-center rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition hover:bg-white/20 sm:px-5">Open app</Link>
+            ) : (
+              <>
+                <Link href="/login" className="inline-flex h-10 items-center rounded-xl px-3 text-sm text-white/85 transition hover:bg-white/10 hover:text-white sm:px-4">Login</Link>
+                <Link href="/register" className="inline-flex h-10 items-center rounded-xl border border-white/35 bg-white/10 px-4 text-sm font-medium text-white transition hover:border-white/55 hover:bg-white/20 sm:px-5">Sign Up</Link>
+              </>
+            )}
+          </nav>
+        </div>
       </header>
 
-      <main className="relative z-10 flex h-full flex-col justify-end px-6 pb-32 sm:px-12 md:justify-center md:pb-12" aria-roledescription="carousel" aria-label="Introduction">
-        <div className="relative max-w-2xl md:ml-[4vw]">
+      <main className="relative z-10 flex h-full flex-col justify-end px-4 pb-36 pt-24 sm:px-8 sm:pb-32 md:justify-center md:pb-20" aria-roledescription="carousel" aria-label="Introduction">
+        <div className="relative mx-auto w-full max-w-7xl md:px-8">
           {[0, 1, 2, 3].map((k) => {
             const s = by.get(k + 1);
             const active = i === k;
             const empty = !s || (!s.label && !s.heading && !s.description);
             return (
               <section key={k} role="group" aria-roledescription="slide" aria-label={`Slide ${k + 1} of ${n}`} aria-hidden={!active}
-                className={cn('transition-all duration-[900ms] ease-out', active ? 'relative translate-y-0 opacity-100' : 'pointer-events-none absolute inset-x-0 bottom-0 translate-y-3 opacity-0 md:top-0')}>
-                <p className="mb-5 font-serif text-sm tracking-[0.3em] text-gold">{String(k + 1).padStart(2, '0')}</p>
-                {s?.label && <p className="eyebrow mb-4 text-fg/70">{s.label}</p>}
-                {s?.heading && <h1 className="serif text-[clamp(2.4rem,6.2vw,5rem)] font-medium leading-[1.02] text-fg">{s.heading}</h1>}
-                {s?.description && <p className="mt-6 max-w-lg text-base leading-relaxed text-fg/75 md:text-lg">{s.description}</p>}
-                {empty && isAdmin && active && <Link href="/admin/content" className="text-xs text-muted underline underline-offset-4 hover:text-fg">Edit slide content</Link>}
+                className={cn('w-full max-w-3xl rounded-[1.75rem] border border-white/20 bg-black/25 p-6 shadow-[0_24px_90px_rgb(0_0_0_/_0.28)] backdrop-blur-2xl transition-all duration-[900ms] ease-out sm:p-9 md:p-12', active ? 'relative translate-y-0 opacity-100' : 'pointer-events-none absolute inset-x-0 bottom-0 translate-y-3 opacity-0 md:top-0')}>
+                <div className="mb-6 flex items-center gap-3">
+                  <span className="flex h-9 min-w-9 items-center justify-center rounded-full border border-white/20 bg-white/10 px-2 font-serif text-xs tracking-[0.18em] text-white/90">{String(k + 1).padStart(2, '0')}</span>
+                  {s?.label && <p className="eyebrow text-white/70">{s.label}</p>}
+                </div>
+                {s?.heading && <h1 className="max-w-2xl font-serif text-[clamp(2.4rem,6.2vw,5.25rem)] font-medium leading-[1.02] tracking-[-0.035em] text-white">{s.heading}</h1>}
+                {s?.description && <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/80 sm:mt-6 sm:text-base md:text-lg">{s.description}</p>}
+                {empty && isAdmin && active && <Link href="/admin/content" className="mt-6 inline-flex rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white/90 transition hover:bg-white/20">Edit slide content</Link>}
               </section>
             );
           })}
         </div>
       </main>
 
-      <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-6 px-6 pb-6 sm:px-12 safe-b">
-        <div className="flex items-center gap-4 md:ml-[4vw]">
-          <div role="tablist" aria-label="Choose slide" className="flex items-center gap-1">
-            {[0, 1, 2, 3].map((k) => (
-              <button key={k} role="tab" aria-selected={i === k} aria-label={`Slide ${k + 1} of ${n}`} onClick={() => go(k)} className="group flex h-10 w-12 items-center">
-                <span className={cn('h-[2px] w-full origin-left rounded transition-all duration-500', i === k ? 'bg-gold' : 'bg-fg/25 group-hover:bg-fg/50')} />
+      <div className="safe-b absolute inset-x-0 bottom-0 z-20 px-4 pb-4 sm:px-8 sm:pb-6">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 rounded-2xl border border-white/15 bg-black/30 p-3 shadow-[0_12px_48px_rgb(0_0_0_/_0.22)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex items-center justify-between gap-4 sm:justify-start">
+            <div role="tablist" aria-label="Choose slide" className="flex items-center gap-1">
+              {[0, 1, 2, 3].map((k) => (
+                <button key={k} role="tab" aria-selected={i === k} aria-label={`Slide ${k + 1} of ${n}`} onClick={() => go(k)} className="group flex h-9 w-11 items-center sm:w-12">
+                  <span className={cn('h-[2px] w-full origin-left rounded transition-all duration-500', i === k ? 'bg-white shadow-[0_0_12px_rgb(255_255_255_/_0.65)]' : 'bg-white/35 group-hover:bg-white/65')} />
+                </button>
+              ))}
+            </div>
+            {!reduced && (
+              <button onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause automatic slides' : 'Play automatic slides'} className="rounded-lg border border-white/15 bg-white/5 p-2 text-white/75 transition hover:bg-white/15 hover:text-white">
+                {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               </button>
-            ))}
+            )}
           </div>
-          {!reduced && (
-            <button onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause automatic slides' : 'Play automatic slides'} className="rounded-md p-2 text-fg/60 hover:bg-line/10 hover:text-fg">
-              {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            </button>
-          )}
+          <footer className="flex items-center justify-between gap-4 border-t border-white/10 px-1 pt-2 text-xs text-white/65 sm:justify-end sm:border-0 sm:px-0 sm:pt-0">
+            <span>© {new Date().getFullYear()} MOMIN</span>
+            <div className="flex items-center gap-4">
+              <Link href="/terms" className="transition hover:text-white">Terms</Link>
+              <Link href="/privacy" className="transition hover:text-white">Privacy</Link>
+            </div>
+          </footer>
         </div>
-        <footer className="hidden items-center gap-5 text-xs text-fg/50 sm:flex">
-          <span>© {new Date().getFullYear()} MOMIN</span>
-          <Link href="/terms" className="hover:text-fg">Terms</Link>
-          <Link href="/privacy" className="hover:text-fg">Privacy</Link>
-        </footer>
       </div>
       <div aria-live="polite" className="sr-only">Slide {i + 1} of {n}</div>
     </div>

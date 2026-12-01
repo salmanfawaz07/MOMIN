@@ -1,5 +1,5 @@
 'use client';
-import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield } from 'lucide-react';
+import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -11,7 +11,7 @@ import { habitDayStates } from '@/lib/schedule.ts';
 import { createClient } from '@/lib/supabase/client';
 import { cn, initials } from '@/lib/utils';
 
-const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }, { href: '/community', label: 'Community', Icon: UsersRound }];
 const SETTINGS = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']] as const;
 
 export function Avatar({ size = 32 }: { size?: number }) {
@@ -19,7 +19,7 @@ export function Avatar({ size = 32 }: { size?: number }) {
   return profile.avatar_url
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={profile.avatar_url} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
-    : <span aria-hidden className="flex items-center justify-center rounded-full bg-walnut text-[11px] font-semibold text-[#F4EFE7]" style={{ width: size, height: size }}>{initials(profile.display_name, profile.email ?? undefined)}</span>;
+    : <span aria-hidden className="flex items-center justify-center rounded-full border border-line/15 bg-elevated text-[11px] font-semibold text-fg" style={{ width: size, height: size }}>{initials(profile.display_name, profile.email ?? undefined)}</span>;
 }
 
 /** Reminders due today: scheduled habits that are still open and whose reminder time has passed or is upcoming. */
@@ -83,8 +83,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-[100dvh]">
       <ReminderNotifier />
-      <header className="safe-t sticky top-0 z-30 border-b border-line/10 bg-bg/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6 md:h-16">
+      <header className="safe-t sticky top-0 z-30 px-3 pt-2 sm:px-5">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 bg-surface/75 px-3 shadow-soft backdrop-blur-xl sm:gap-6 sm:px-6 md:h-16">
           <Wordmark href="/home" className="text-lg" />
           <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
             {NAV.map(({ href, label }) => (
@@ -95,7 +95,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Popover label="Notifications" trigger={({ toggle, ref, open }) => (
               <button ref={ref} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Notifications${dueCount ? `, ${dueCount} due` : ''}`} className="relative rounded-md p-2.5 text-muted hover:bg-line/5 hover:text-fg">
                 <Bell className="h-[18px] w-[18px]" />
-                {dueCount > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gold" />}
+                {dueCount > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-strong" />}
               </button>
             )}>
               {(close) => (
@@ -104,7 +104,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   {reminders.length === 0 ? <p className="px-2.5 pb-3 text-sm text-muted">No pending reminders.</p> : reminders.map((r) => (
                     <Link key={r.id} href="/home" onClick={close} className="flex items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm hover:bg-line/5">
                       <span className="truncate">{r.name}</span>
-                      <span className={cn('shrink-0 text-xs tabular-nums', r.due ? 'text-gold' : 'text-muted')}>{fmtTime(r.time)}</span>
+                      <span className={cn('shrink-0 text-xs tabular-nums', r.due ? 'text-amber-strong' : 'text-muted')}>{fmtTime(r.time)}</span>
                     </Link>
                   ))}
                   <div className="mt-1 border-t border-line/10 pt-1"><Link href="/settings/notifications" onClick={close} className="block rounded-md px-2.5 py-2 text-sm text-muted hover:bg-line/5 hover:text-fg">Notification settings</Link></div>
@@ -129,9 +129,9 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-16 md:pt-10">{children}</main>
-      <nav aria-label="Main" className="safe-b fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line/10 bg-bg/95 backdrop-blur md:hidden">
+      <nav aria-label="Main" className="safe-b fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-2xl border border-line/15 bg-surface/80 shadow-soft backdrop-blur-2xl md:hidden">
         {NAV.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px]', path === href ? 'text-gold' : 'text-muted')}>
+          <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px]', path === href ? 'text-accent-strong' : 'text-muted')}>
             <Icon className="h-5 w-5" aria-hidden />{label}
           </Link>
         ))}

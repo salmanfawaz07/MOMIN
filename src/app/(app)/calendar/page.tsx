@@ -62,8 +62,8 @@ export default function CalendarPage() {
       </div>
 
       {loading ? <Skeleton className="h-[480px]" /> : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <section aria-label="Month" className="card p-3 sm:p-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <section aria-label="Month" className="card min-w-0 p-3 sm:p-5">
             <div role="grid" aria-label={monthLabel(month)}>
               <div role="row" className="mb-2 grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(7,minmax(0,1fr))_64px]">
                 {weekdayOrder(ws).map((d) => <div key={d} role="columnheader" className="eyebrow py-1 text-center">{WEEKDAY_SHORT[d]}</div>)}
@@ -84,11 +84,11 @@ export default function CalendarPage() {
                       return (
                         <button key={d} id={`day-${d}`} role="gridcell" aria-selected={isSel} tabIndex={isSel ? 0 : -1} onClick={() => pick(d)} onKeyDown={(e) => key(e, d)}
                           aria-label={`${longDate(d)}${a && a.scheduled ? `, ${future ? `${a.scheduled} scheduled` : rate == null ? `${a.pending} open` : `${Math.round(rate * 100)} percent completed`}` : ', nothing scheduled'}`}
-                          className={cn('flex aspect-square min-h-[44px] flex-col justify-between rounded-md border p-1.5 text-left transition sm:aspect-[4/3] sm:p-2', isSel ? 'border-gold bg-gold/10' : 'border-line/10 hover:bg-line/5', out && 'opacity-40')}>
-                          <span className={cn('text-xs tabular-nums sm:text-sm', d === today ? 'font-semibold text-gold' : 'text-fg/90')}>{Number(d.slice(8))}</span>
+                          className={cn('flex min-h-[44px] min-w-0 flex-col justify-between rounded-md border p-1.5 text-left transition sm:aspect-[4/3] sm:p-2', isSel ? 'border-accent-strong/60 bg-accent/10' : 'border-line/10 hover:bg-line/5', out && 'opacity-40')}>
+                          <span className={cn('text-xs tabular-nums sm:text-sm', d === today ? 'font-semibold text-accent-strong' : 'text-fg/90')}>{Number(d.slice(8))}</span>
                           {a && a.scheduled > 0 && (
                             <span className="block h-1 w-full overflow-hidden rounded bg-line/10" aria-hidden>
-                              <span className={cn('block h-full', future ? 'bg-line/25' : 'bg-gold')} style={{ width: future ? '100%' : `${(rate ?? 0) * 100}%` }} />
+                              <span className={cn('block h-full', future ? 'bg-line/25' : 'bg-accent-strong')} style={{ width: future ? '100%' : `${(rate ?? 0) * 100}%` }} />
                             </span>
                           )}
                         </button>
@@ -104,7 +104,7 @@ export default function CalendarPage() {
             </ul>
           </section>
 
-          <section aria-label="Selected date" className="card p-5 lg:sticky lg:top-24">
+          <section aria-label="Selected date" className="card min-w-0 p-5 lg:sticky lg:top-24">
             <div className="flex items-start justify-between gap-3">
               <div><p className="eyebrow">{selected === today ? 'Today' : selected > today ? 'Upcoming' : 'History'}</p><h2 className="serif mt-1 text-2xl leading-tight">{longDate(selected)}</h2></div>
               <div className="flex"><button onClick={() => pick(addDays(selected, -1))} aria-label="Previous day" className="rounded-md p-2 hover:bg-line/5"><ChevronLeft className="h-4 w-4" /></button><button onClick={() => pick(addDays(selected, 1))} aria-label="Next day" className="rounded-md p-2 hover:bg-line/5"><ChevronRight className="h-4 w-4" /></button></div>
@@ -112,7 +112,7 @@ export default function CalendarPage() {
             {items.length === 0 ? <div className="mt-5"><EmptyState title="Nothing scheduled" /></div> : (
               <>
                 {editable && pctDone !== null && (
-                  <div className="mt-4"><div className="flex items-baseline justify-between"><span className="serif text-3xl tabular-nums">{pctDone}%</span><span className="text-xs text-muted">{sel!.completed} of {denom}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded bg-line/10"><div className="h-full bg-gold transition-all duration-500" style={{ width: `${pctDone}%` }} /></div></div>
+                  <div className="mt-4"><div className="flex items-baseline justify-between"><span className="serif text-3xl tabular-nums text-accent-strong">{pctDone}%</span><span className="text-xs text-muted">{sel!.completed} of {denom}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded bg-line/10"><div className="h-full bg-accent-strong transition-all duration-500" style={{ width: `${pctDone}%` }} /></div></div>
                 )}
                 <div className="mt-5 space-y-5">
                   {GROUPS.map((g) => { const rows = items.filter((i) => g.state.includes(i.cell.state)); if (!rows.length) return null; return (
