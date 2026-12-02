@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { saveContent, saveSlide } from '@/app/actions';
 import { useApp } from '@/components/data';
@@ -51,7 +52,7 @@ export default function AdminContent() {
   if (profile.role !== 'admin') return <EmptyState title="Not authorised" />;
   return (
     <div className="animate-rise space-y-6">
-      <h1 className="serif text-4xl sm:text-5xl">Site content</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="serif text-4xl sm:text-5xl">Site content</h1><Link href="/admin/sunnah" className="text-sm text-accent-strong underline underline-offset-4">Manage Sunnah library</Link></div>
       {!slides || !content ? <Skeleton className="h-64" /> : <div className="grid gap-5 lg:grid-cols-2">{slides.map((s) => <SlideEditor key={s.position} s={s} />)}{content.map((c) => <ContentEditor key={c.key} c={c} />)}</div>}
     </div>
   );

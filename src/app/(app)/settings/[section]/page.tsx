@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { notFound, useParams, useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
-import { saveNotificationPrefs, setAvatar, updatePreferences } from '@/app/actions';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { saveNotificationPrefs, savePushSubscription, setAvatar, updatePreferences } from '@/app/actions';
 import { useApp } from '@/components/data';
 import { Avatar } from '@/components/shell';
 import { PasswordInput, siteUrl } from '@/components/auth-bits';
@@ -11,8 +11,9 @@ import { createClient } from '@/lib/supabase/client';
 import { passwordSchema } from '@/lib/schemas.ts';
 import type { Profile } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { PrayerLocationEditor } from '@/components/prayer-location-editor';
 
-const SECTIONS: [string, string][] = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']];
+const SECTIONS: [string, string][] = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['achievements', 'Achievements'], ['notifications', 'Notifications'], ['prayer', 'Prayer and location'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']];
 const Panel = ({ children }: { children: ReactNode }) => <div className="card space-y-5 p-6">{children}</div>;
 
 function usePrefs() {
@@ -85,6 +86,28 @@ function Appearance() {
   return <Panel><p className="text-sm text-muted">Theme</p><Segmented label="Theme" value={profile.theme} onChange={(theme) => save({ theme })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></Panel>;
 }
 
+function Achievements() {
+  const [definitions,setDefinitions]=useState<any[]>([]);
+  const [earned,setEarned]=useState<Set<string>>(new Set());
+  useEffect(()=>{
+    (async()=>{
+      const sb=createClient();
+      const [a,u]=await Promise.all([
+        sb.from('achievements').select('*').order('threshold'),
+        sb.from('user_achievements').select('achievement_key,earned_at'),
+      ]);
+      setDefinitions(a.data??[]);
+      setEarned(new Set((u.data??[]).map((x:any)=>x.achievement_key)));
+    })();
+  },[]);
+  return <Panel><div className="grid gap-3 sm:grid-cols-2">{definitions.map(a=>{
+    const unlocked=earned.has(a.key);
+    return <article key={a.key} className={cn('rounded-md border p-4',unlocked?'border-accent-strong/30 bg-accent-strong/5':'border-line/10 opacity-60')}>
+      <p className="eyebrow">{unlocked?'Unlocked':'Locked'}</p><h2 className="serif mt-2 text-xl">{a.title}</h2><p className="mt-1 text-sm text-muted">{a.description}</p>
+    </article>;
+  })}</div></Panel>;
+}
+
 function DateTime() {
   const { profile } = useApp();
   const save = usePrefs();
@@ -97,6 +120,29 @@ function DateTime() {
       <div className="space-y-2"><p className="text-[13px] font-medium">Time format</p><Segmented label="Time format" value={profile.time_format} onChange={(time_format) => save({ time_format })} options={[{ value: '24h', label: '24-hour' }, { value: '12h', label: '12-hour' }]} /></div>
     </Panel>
   );
+}
+
+function Prayer() {
+  const [location,setLocation]=useState('');
+  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Choose your prayer calculation method and Asr convention. Location can be selected by name or browser location.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
+}
+
+function urlBase64ToUint8Array(value: string) {
+  const base64 = value.replace(/-/g,'+').replace(/_/g,'/');
+  const pad = '='.repeat((4 - base64.length % 4) % 4);
+  const raw = atob(base64 + pad);
+  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+
+async function registerPushSubscription() {
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(publicKey) });
+  const json = subscription.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
+  await savePushSubscription({ endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth,user_agent:navigator.userAgent });
 }
 
 function Notifications() {
@@ -112,6 +158,7 @@ function Notifications() {
       if (p === 'default') p = await Notification.requestPermission();
       setPerm(p);
       if (p !== 'granted') { toast('error', 'Notification permission was not granted.'); return; }
+      await registerPushSubscription().catch(() => toast('error','Device registration was unavailable, but browser reminders remain active.'));
     }
     persist({ ...notif, enabled: on });
   };
@@ -121,6 +168,10 @@ function Notifications() {
     <Panel>
       <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className={perm === 'granted' ? 'text-xs text-accent-strong' : perm === 'default' || perm === 'denied' ? 'text-xs text-amber-strong' : 'text-xs text-muted'}>{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
       <Field label="Daily reminder time (optional)">{(id) => <div className="flex gap-2"><Input id={id} type="time" className="w-40" value={notif.preferences.daily_time ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, daily_time: e.target.value || null } })} /></div>}</Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Quiet hours start">{(id) => <Input id={id} type="time" value={notif.preferences.quiet_start ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, quiet_start: e.target.value || null } })} />}</Field>
+        <Field label="Quiet hours end">{(id) => <Input id={id} type="time" value={notif.preferences.quiet_end ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, quiet_end: e.target.value || null } })} />}</Field>
+      </div>
       <div>
         <p className="mb-2 text-[13px] font-medium">Per-habit reminders</p>
         {habits.filter((h) => h.status === 'active').length === 0 ? <p className="text-sm text-muted">No active habits.</p> : (
@@ -207,7 +258,7 @@ function Account() {
 export default function SettingsSection() {
   const { section } = useParams<{ section: string }>();
   if (!SECTIONS.some(([k]) => k === section)) notFound();
-  const Body = { personal: Personal, appearance: Appearance, notifications: Notifications, datetime: DateTime, privacy: Privacy, account: Account }[section]!;
+  const Body = { personal: Personal, appearance: Appearance, achievements: Achievements, notifications: Notifications, prayer: Prayer, datetime: DateTime, privacy: Privacy, account: Account }[section]!;
   return (
     <div className="animate-rise">
       <h1 className="serif mb-6 text-4xl sm:text-5xl">Settings</h1>

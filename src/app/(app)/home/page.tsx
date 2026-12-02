@@ -9,6 +9,7 @@ import { addDays, longDate, startOfWeek, WEEKDAY_SHORT, dow } from '@/lib/dates.
 import { habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { IslamicDashboard } from '@/components/islamic-dashboard';
 
 export default function HomePage() {
   const { profile, habits, versionsBy, compsBy, today, loading, error, reload, history, overall, latest, fmtDate } = useApp();
@@ -54,6 +55,7 @@ export default function HomePage() {
         </div>
         <Button variant="primary" onClick={() => openForm(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
       </div>
+      <IslamicDashboard showTemplates={habits.length === 0} />
 
       {loading ? (
         <div className="grid gap-6 lg:grid-cols-3"><Skeleton className="h-44 lg:col-span-2" /><Skeleton className="h-44" /><Skeleton className="h-72 lg:col-span-2" /><Skeleton className="h-72" /></div>

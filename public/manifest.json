@@ -1,0 +1,12 @@
+{
+  "name": "MOMIN",
+  "short_name": "MOMIN",
+  "description": "Build better habits. Live with purpose.",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#201B19",
+  "theme_color": "#201B19",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

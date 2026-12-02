@@ -2,12 +2,13 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { completeOnboarding } from '@/app/actions';
+import { PrayerLocationEditor } from './prayer-location-editor';
 import { Wordmark } from './brand';
 import { Button, Field, Input, Segmented, Select } from './ui';
 import { todayIn } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
 
-const STEPS = ['Display name', 'Timezone', 'Week starts', 'First habit', 'Appearance'];
+const STEPS = ['Display name', 'Timezone', 'Prayer location', 'Week starts', 'First habit', 'Appearance'];
 export function Onboarding({ initialName }: { initialName: string }) {
   const router = useRouter();
   const detected = useMemo(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }, []);
@@ -15,6 +16,7 @@ export function Onboarding({ initialName }: { initialName: string }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(initialName);
   const [tz, setTz] = useState(detected);
+  const [hasPrayerLocation, setHasPrayerLocation] = useState(false);
   const [weekStart, setWeekStart] = useState<0 | 1 | 6>(1);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [hName, setHName] = useState('');
@@ -33,7 +35,12 @@ export function Onboarding({ initialName }: { initialName: string }) {
     router.replace('/home'); router.refresh();
   };
   const pick = (t: 'dark' | 'light') => { setTheme(t); document.documentElement.dataset.theme = t; try { localStorage.setItem('momin-theme', t); } catch { /* ignore */ } };
-  const next = () => { setError(null); if (step === 3 && hName.trim() && hType !== 'checkbox' && !(Number(hTarget) > 0)) { setError('Enter a target greater than 0, or leave the name empty to skip.'); return; } last ? finish() : setStep(step + 1); };
+  const next = () => {
+    setError(null);
+    if (step === 2 && !hasPrayerLocation) { setError('Choose a location to continue.'); return; }
+    if (step === 4 && hName.trim() && hType !== 'checkbox' && !(Number(hTarget) > 0)) { setError('Enter a target greater than 0, or leave the name empty to skip.'); return; }
+    last ? finish() : setStep(step + 1);
+  };
 
   return (
     <div className="flex min-h-[100dvh] flex-col" style={{ background: 'radial-gradient(900px 600px at 85% 0%, rgb(var(--line) / .04), transparent 60%), rgb(var(--bg))' }}>
@@ -48,8 +55,9 @@ export function Onboarding({ initialName }: { initialName: string }) {
           <div className="min-h-[150px] space-y-4">
             {step === 0 && <Field label="Display name">{(id, a) => <Input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="name" data-autofocus {...a} />}</Field>}
             {step === 1 && <Field label="Timezone" hint="Used to decide what “today” means for your habits.">{(id) => <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)}>{zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</Select>}</Field>}
-            {step === 2 && <Segmented label="Week starts on" value={weekStart} onChange={setWeekStart} options={[{ value: 1, label: 'Monday' }, { value: 0, label: 'Sunday' }, { value: 6, label: 'Saturday' }]} />}
-            {step === 3 && (
+            {step === 2 && <><p className="text-sm text-muted">Choose a place name or use your current location so MOMIN can show local prayer times. You can change this later in Profile.</p><PrayerLocationEditor onSaved={() => setHasPrayerLocation(true)} /></>}
+            {step === 3 && <Segmented label="Week starts on" value={weekStart} onChange={setWeekStart} options={[{ value: 1, label: 'Monday' }, { value: 0, label: 'Sunday' }, { value: 6, label: 'Saturday' }]} />}
+            {step === 4 && (
               <>
                 <Field label="Habit name">{(id) => <Input id={id} value={hName} maxLength={80} onChange={(e) => setHName(e.target.value)} />}</Field>
                 <Field label="Type">{(id) => <Select id={id} value={hType} onChange={(e) => setHType(e.target.value as typeof hType)}><option value="checkbox">Checkbox</option><option value="numeric">Numeric</option><option value="duration">Duration</option></Select>}</Field>
@@ -61,13 +69,13 @@ export function Onboarding({ initialName }: { initialName: string }) {
                 )}
               </>
             )}
-            {step === 4 && <Segmented label="Appearance" value={theme} onChange={pick} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />}
+            {step === 5 && <Segmented label="Appearance" value={theme} onChange={pick} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />}
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           </div>
           <div className="mt-7 flex items-center justify-between">
             <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</Button>
             <div className="flex gap-2">
-              {step !== 0 && <Button variant="ghost" disabled={busy} onClick={() => (last ? finish() : step === 3 ? (setHName(''), setStep(4)) : setStep(step + 1))}>Skip</Button>}
+              {step !== 0 && step !== 2 && <Button variant="ghost" disabled={busy} onClick={() => (last ? finish() : step === 4 ? (setHName(''), setStep(5)) : setStep(step + 1))}>Skip</Button>}
               <Button variant="primary" loading={busy} onClick={next}>{last ? 'Finish' : 'Next'}</Button>
             </div>
           </div>

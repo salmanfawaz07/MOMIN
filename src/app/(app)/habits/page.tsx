@@ -10,6 +10,7 @@ import { HabitIcon } from '@/lib/icons';
 import { habitStreak, type ScheduleVersion } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { Goals } from '@/components/goals';
 
 function scheduleSummary(v: ScheduleVersion | null, weekStart: number) {
   if (!v) return '';
@@ -31,6 +32,7 @@ export default function HabitsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [del, setDel] = useState<Habit | null>(null);
   const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<'habits'|'goals'>('habits');
 
   const list = useMemo(() => habits.filter((h) => h.status === status && (!cat || (cat === '__none' ? !h.category_id : h.category_id === cat)) && (!q.trim() || (h.name + ' ' + h.description).toLowerCase().includes(q.trim().toLowerCase()))), [habits, status, cat, q]);
   const streaks = useMemo(() => new Map(list.map((h) => [h.id, habitStreak(versionsBy.get(h.id) ?? [], compsBy.get(h.id) ?? new Map(), today, profile.week_start)])), [list, versionsBy, compsBy, today, profile.week_start]);
@@ -56,6 +58,8 @@ export default function HabitsPage() {
         <h1 className="serif text-4xl sm:text-5xl">Habits</h1>
         <Button variant="primary" onClick={() => open(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
       </div>
+      <Segmented label="Habits section" value={section} onChange={setSection} options={[{ value:'habits', label:'My Habits' }, { value:'goals', label:'My Goals' }]} />
+      {section === 'goals' ? <Goals /> : <>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[200px] flex-1 sm:max-w-xs"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted" aria-hidden /><Input aria-label="Search habits" type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" /></div>
         <Select aria-label="Filter by category" value={cat} onChange={(e) => setCat(e.target.value)} className="w-auto min-w-[160px]"><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="__none">Uncategorised</option></Select>
@@ -105,6 +109,7 @@ export default function HabitsPage() {
           </ul>
         )}
       <HabitFormDialog habitId={editing} open={formOpen} onClose={() => setFormOpen(false)} />
+      </>}
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={confirmDelete} loading={busy} danger title="Delete habit" confirmLabel="Delete"
         message={<>Delete <span className="text-fg">{del?.name}</span> and all of its completion records? This cannot be undone. Archive it instead to keep its history.</>} />
     </div>

@@ -1,19 +1,16 @@
 'use client';
-import { Bell, CalendarDays, BarChart3, ListChecks, Home, LogOut, Settings2, Shield } from 'lucide-react';
+import { Bell, CalendarDays, BarChart3, ListChecks, Home, MoonStar } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Wordmark } from './brand';
 import { useApp } from './data';
 import { Popover } from './ui';
 import { minutesNowIn } from '@/lib/dates.ts';
 import { habitDayStates } from '@/lib/schedule.ts';
-import { createClient } from '@/lib/supabase/client';
 import { cn, initials } from '@/lib/utils';
 
-const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
-const SETTINGS = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']] as const;
-
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/sunnah', label: 'Sunnah', Icon: MoonStar }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
 export function Avatar({ size = 32 }: { size?: number }) {
   const { profile } = useApp();
   return profile.avatar_url
@@ -74,11 +71,9 @@ function ReminderNotifier() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
   const { profile, fmtTime } = useApp();
   const reminders = useReminders();
   const dueCount = reminders.filter((r) => r.due).length;
-  const signOut = async () => { await createClient().auth.signOut(); router.replace('/login'); router.refresh(); };
 
   return (
     <div className="min-h-[100dvh]">
@@ -111,20 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </div>
               )}
             </Popover>
-            <Popover label="Profile menu" trigger={({ toggle, ref, open }) => (
-              <button ref={ref} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="Profile menu" className="rounded-full p-1 hover:bg-line/5"><Avatar /></button>
-            )}>
-              {(close) => (
-                <div>
-                  <div className="px-2.5 py-2"><p className="truncate text-sm font-medium">{profile.display_name || profile.email}</p><p className="truncate text-xs text-muted">{profile.email}</p></div>
-                  <div className="border-t border-line/10 py-1">
-                    {SETTINGS.map(([k, l]) => <Link key={k} role="menuitem" href={`/settings/${k}`} onClick={close} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><Settings2 className="h-3.5 w-3.5 text-muted" aria-hidden />{l}</Link>)}
-                    {profile.role === 'admin' && <Link role="menuitem" href="/admin/content" onClick={close} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><Shield className="h-3.5 w-3.5 text-muted" aria-hidden />Site content</Link>}
-                  </div>
-                  <div className="border-t border-line/10 pt-1"><button role="menuitem" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-line/5"><LogOut className="h-3.5 w-3.5 text-muted" aria-hidden />Sign out</button></div>
-                </div>
-              )}
-            </Popover>
+            <Link href="/profile" aria-label="Profile" aria-current={path==='/profile'?'page':undefined} className="rounded-full p-1 hover:bg-line/5"><Avatar /></Link>
           </div>
         </div>
       </header>

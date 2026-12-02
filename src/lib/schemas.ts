@@ -56,11 +56,64 @@ export type PreferencesInput = z.infer<typeof preferencesSchema>;
 
 export const notifSchema = z.object({
   enabled: z.boolean(),
-  preferences: z.object({ daily_time: time.nullable().optional(), muted_habits: z.array(z.string().uuid()).max(500).optional() }),
+  preferences: z.object({
+    daily_time: time.nullable().optional(),
+    muted_habits: z.array(z.string().uuid()).max(500).optional(),
+    quiet_start: time.nullable().optional(),
+    quiet_end: time.nullable().optional(),
+  }),
 });
 
 export const slideSchema = z.object({ position: z.number().int().min(1).max(4), label: z.string().max(80), heading: z.string().max(200), description: z.string().max(2000), background_image_url: z.string().max(500).refine((s) => s === '' || /^https:\/\//.test(s), 'Must be an https:// URL') });
 export const contentSchema = z.object({ key: z.enum(['terms', 'privacy']), title: z.string().max(200), body: z.string().max(100000) });
+
+export const goalSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1, 'Title is required').max(120),
+  description: z.string().trim().max(2000).default(''),
+  duration: z.enum(['weekly', 'monthly', 'yearly']),
+  target_value: z.coerce.number().positive('Target must be greater than 0').max(1_000_000),
+  unit: z.string().trim().max(30).default(''),
+  start_date: ymd,
+  deadline: ymd,
+  status: z.enum(['active', 'paused', 'completed', 'archived']).default('active'),
+  current_value: z.coerce.number().min(0).max(1_000_000).default(0),
+  linked_habit_id: z.string().uuid().nullable().default(null),
+}).refine((v) => v.deadline >= v.start_date, { path: ['deadline'], message: 'Deadline must be after the start date' });
+export type GoalInput = z.infer<typeof goalSchema>;
+
+export const prayerPreferenceSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  location_name: z.string().trim().max(120).nullable().optional(),
+  timezone: z.string().refine(isValidTimezone, 'Unknown timezone').optional(),
+  calculation_method: z.enum(['MWL','ISNA','Egypt','Makkah','Karachi','Tehran','Jafari']),
+  asr_method: z.enum(['standard','hanafi']),
+  prayer_notifications: z.boolean(),
+});
+
+export const sunnahEntrySchema = z.object({
+  id: z.string().uuid().optional(),
+  category_id: z.string().uuid(),
+  title: z.string().trim().min(1).max(160),
+  slug: z.string().trim().max(180).optional(),
+  short_description: z.string().trim().min(1).max(500),
+  detailed_explanation: z.string().trim().min(1).max(10000),
+  practice_guidance: z.string().trim().min(1).max(5000),
+  arabic: z.string().max(10000).default(''),
+  english: z.string().max(10000).default(''),
+  source_book: z.string().trim().min(1).max(120),
+  hadith_number: z.string().trim().min(1).max(80),
+  reference: z.string().trim().min(1).max(200),
+  source_url: z.string().max(500).url().refine(value=>value.startsWith('https://'), 'Source must use HTTPS'),
+  grading: z.string().trim().max(120).default(''),
+  scholarly_notes: z.string().max(5000).default(''),
+  status: z.enum(['draft','review','published','archived']),
+});
+export const sunnahCategorySchema = z.object({
+  name:z.string().trim().min(1).max(100),
+  description:z.string().trim().max(500).default(''),
+});
 
 export const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address');
 export const passwordSchema = z.string().min(8, 'At least 8 characters').max(72, 'At most 72 characters');
