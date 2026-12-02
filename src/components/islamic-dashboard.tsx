@@ -10,6 +10,8 @@ import { useApp } from './data';
 import { Button, useToast } from './ui';
 
 type PrayerTimes = { Fajr:string; Dhuhr:string; Asr:string; Maghrib:string; Isha:string };
+type TemplateHabit = { name:string; type:'checkbox'|'numeric'|'duration'; target?:number; unit?:string };
+type HabitTemplate = { id:string; name:string; description:string; habits:TemplateHabit[] };
 const METHODS: Record<string,number>={MWL:3,ISNA:2,Egypt:5,Makkah:4,Karachi:1,Tehran:7,Jafari:0};
 
 export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
@@ -25,7 +27,7 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
   const [prayerTimezone,setPrayerTimezone]=useState(profile.timezone);
   const [method,setMethod]=useState('MWL');
   const [asrMethod,setAsrMethod]=useState<'standard'|'hanafi'>('standard');
-  const [templates,setTemplates]=useState<any[]>([]);
+  const [templates,setTemplates]=useState<HabitTemplate[]>([]);
   const [templateOpen,setTemplateOpen]=useState(false);
 
   const loadHadith=async(random=false)=>{
@@ -110,7 +112,7 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
     if(!showTemplates)return;
     createClient().from('habit_templates').select('*').eq('published',true).then(({data,error})=>{
       if(error){toast('error','Could not load routine templates.');return;}
-      setTemplates(data??[]);
+      setTemplates((data??[]) as HabitTemplate[]);
     });
   },[showTemplates]);
 
@@ -128,12 +130,12 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
     return `${Math.floor(diff/60)}h ${diff%60}m`;
   },[next,now,prayerTimezone]);
 
-  const importTemplate=async(template:any)=>{
+  const importTemplate=async(template:HabitTemplate)=>{
     for(const h of template.habits??[]){
       const r=await saveHabit({
         name:h.name,description:'',category_id:null,new_category:'',icon:null,
-        habit_type:h.type==='duration'?'duration':'checkbox',
-        target_value:h.type==='duration'?h.target:null,unit:h.type==='duration'?(h.unit||'min'):null,
+        habit_type:h.type,
+        target_value:h.type==='checkbox'?null:h.target??null,unit:h.type==='checkbox'?null:h.unit??(h.type==='duration'?'min':null),
         increment:1,threshold:100,recurrence_type:'daily',selected_days:[],weekly_target:null,
         interval_days:null,start_date:today,end_date:null,reminder_time:null,active:true,
       });
@@ -160,7 +162,18 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
     </section>
     {showTemplates&&<section className="card p-5 lg:col-span-3">
       <div className="flex items-end justify-between gap-3"><div><p className="eyebrow">Build Your First Routine</p><h2 className="serif mt-2 text-2xl">Start with a proven template</h2></div><Button onClick={()=>setTemplateOpen(v=>!v)}>{templateOpen?'Close':'Browse templates'}</Button></div>
-      {templateOpen&&<div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{templates.map(t=><article key={t.id} className="rounded-md border border-line/10 p-4"><h3 className="font-semibold">{t.name}</h3><p className="mt-1 line-clamp-2 text-xs text-muted">{t.description}</p><Button className="mt-3" onClick={()=>importTemplate(t)}>Import {t.habits.length} habits</Button></article>)}</div>}
+      {templateOpen&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {templates.map(t=><article key={t.id} className="rounded-md border border-line/10 p-4">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{t.name}</h3><p className="mt-1 text-xs text-muted">{t.description}</p></div><span className="shrink-0 rounded-full bg-line/5 px-2 py-1 text-xs text-muted">{t.habits.length} habits</span></div>
+          <ul className="mt-3 space-y-1.5 border-t border-line/10 pt-3">
+            {t.habits.map((habit,index)=><li key={`${t.id}:${index}`} className="flex items-start justify-between gap-3 text-sm">
+              <span>{habit.name}</span>
+              <span className="shrink-0 text-xs capitalize text-muted">{habit.type==='checkbox'?'Daily':`${habit.target??''} ${habit.unit??(habit.type==='duration'?'min':'')}`}</span>
+            </li>)}
+          </ul>
+          <Button className="mt-4 w-full" onClick={()=>importTemplate(t)}>Use this template</Button>
+        </article>)}
+      </div>}
     </section>}
   </div>;
 }

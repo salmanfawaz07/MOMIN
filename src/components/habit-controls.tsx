@@ -1,5 +1,5 @@
 'use client';
-import { Check, Minus, Pencil, Play, Plus, Square } from 'lucide-react';
+import { Check, Minus, Pencil, Play, Plus, Square, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from './data';
 import { Input } from './ui';
@@ -65,7 +65,7 @@ export function targetText(h: Habit, c: DayCell['completion']) {
   return null;
 }
 
-export function HabitRow({ habit, date, cell, weekly, onEdit, withTimer = true }: { habit: Habit; date: YMD; cell: DayCell; weekly?: { done: number; target: number } | null; onEdit?: (h: Habit) => void; withTimer?: boolean }) {
+export function HabitRow({ habit, date, cell, weekly, onEdit, onDelete, withTimer = true }: { habit: Habit; date: YMD; cell: DayCell; weekly?: { done: number; target: number } | null; onEdit?: (h: Habit) => void; onDelete?: (h: Habit) => void; withTimer?: boolean }) {
   const { record, isBusy, fmtTime, latest, categories } = useApp();
   const busy = isBusy(habit.id, date);
   const c = cell.completion;
@@ -92,6 +92,7 @@ export function HabitRow({ habit, date, cell, weekly, onEdit, withTimer = true }
         {habit.habit_type === 'numeric' && <Stepper habit={habit} value={c?.numeric_value ?? 0} disabled={busy} onCommit={(v) => record({ habit_id: habit.id, date, numeric_value: v })} />}
         {habit.habit_type === 'duration' && <DurationControl habit={habit} seconds={c?.duration_seconds ?? 0} withTimer={withTimer} onCommit={(s) => record({ habit_id: habit.id, date, duration_seconds: s })} />}
         {onEdit && <button type="button" onClick={() => onEdit(habit)} aria-label={`Details and editing for ${habit.name}`} className="rounded-md p-2 text-muted hover:bg-line/5 hover:text-fg"><Pencil className="h-4 w-4" /></button>}
+        {onDelete && <button type="button" onClick={() => onDelete(habit)} aria-label={`Delete ${habit.name}`} className="rounded-md p-2 text-muted hover:bg-danger/10 hover:text-danger"><Trash2 className="h-4 w-4" /></button>}
       </div>
     </li>
   );

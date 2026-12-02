@@ -1,10 +1,11 @@
 'use client';
 import { Flame, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { deleteHabit } from '@/app/actions';
 import { useApp } from '@/components/data';
 import { HabitFormDialog } from '@/components/habit-form';
 import { HabitRow } from '@/components/habit-controls';
-import { Button, EmptyState, ErrorState, ProgressRing, Skeleton } from '@/components/ui';
+import { Button, ConfirmDialog, EmptyState, ErrorState, ProgressRing, Skeleton, useToast } from '@/components/ui';
 import { addDays, longDate, startOfWeek, WEEKDAY_SHORT, dow } from '@/lib/dates.ts';
 import { habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
@@ -15,7 +16,20 @@ export default function HomePage() {
   const { profile, habits, versionsBy, compsBy, today, loading, error, reload, history, overall, latest, fmtDate } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Habit | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const toast = useToast();
   const openForm = (id: string | null) => { setEditing(id); setOpen(true); };
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    const result = await deleteHabit(deleting.id);
+    setDeleteBusy(false);
+    if (!result.ok) { toast('error', result.error); return; }
+    setDeleting(null);
+    await reload('all');
+    toast('ok', 'Habit deleted');
+  };
 
   const items = useMemo(() => {
     const out: { habit: Habit; cell: DayCell; weekly: { done: number; target: number } | null }[] = [];
@@ -85,7 +99,7 @@ export default function HomePage() {
             ) : total === 0 ? (
               <EmptyState title="Nothing scheduled today" />
             ) : (
-              <ul className="space-y-2.5">{items.map((i) => <HabitRow key={i.habit.id} habit={i.habit} date={today} cell={i.cell} weekly={i.weekly} onEdit={(h) => openForm(h.id)} />)}</ul>
+              <ul className="space-y-2.5">{items.map((i) => <HabitRow key={i.habit.id} habit={i.habit} date={today} cell={i.cell} weekly={i.weekly} onEdit={(h) => openForm(h.id)} onDelete={setDeleting} />)}</ul>
             )}
           </section>
 
@@ -117,6 +131,8 @@ export default function HomePage() {
         </div>
       )}
       <HabitFormDialog habitId={editing} open={open} onClose={() => setOpen(false)} />
+      <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} onConfirm={confirmDelete} loading={deleteBusy} danger title="Delete habit" confirmLabel="Delete"
+        message={<>Delete <span className="text-fg">{deleting?.name}</span> and all of its completion records? This cannot be undone. Archive it instead to keep its history.</>} />
     </div>
   );
 }
