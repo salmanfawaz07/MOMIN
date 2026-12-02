@@ -118,7 +118,7 @@ export async function setCompletion(raw: CompletionInput): Promise<ActionResult<
     const completions = check(await sb.from('habit_completions').select('habit_id, local_date, status').eq('user_id', userId));
     const completedCount = (completions ?? []).filter((c: {status:string}) => c.status === 'completed').length;
     const unlock = async (key: string) => {
-      await sb.from('user_achievements').upsert({ user_id: userId, achievement_key: key }, { onConflict: 'user_id,achievement_key', ignoreDuplicates: true });
+      check(await sb.from('user_achievements').upsert({ user_id: userId, achievement_key: key }, { onConflict: 'user_id,achievement_key', ignoreDuplicates: true }));
     };
     if (completedCount >= 1) await unlock('first-step');
     if (completedCount >= 100) await unlock('consistent');
@@ -263,6 +263,190 @@ export async function savePushSubscription(raw: unknown) {
     }, { onConflict: 'user_id,endpoint' }).select('id').single());
     return null;
   }, 20);
+}
+
+const communityImagePath = (path: string, userId: string) =>
+  path.startsWith(`${userId}/`) && /^[0-9a-f-]{36}\/(posts|messages)\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$/i.test(path);
+
+export async function updateCommunityProfile(raw: unknown) {
+  return guard(async ({ sb, userId }) => {
+    const v = z.object({
+      username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/),
+      bio: z.string().trim().max(500),
+      visibility: z.enum(['public','private']),
+      show_posts: z.boolean(),
+      show_achievements: z.boolean(),
+    }).parse(raw);
+    check(await sb.from('community_profiles').update(v).eq('user_id', userId).select('user_id').single());
+    return null;
+  }, 20);
+}
+
+export async function createCommunityPost(raw: unknown) {
+  return guard(async ({ sb, userId }) => {
+    const v = z.object({
+      body: z.string().trim().max(3000),
+      image_path: z.string().max(512).nullable().optional(),
+      achievement_key: z.string().max(100).nullable().optional(),
+    }).parse(raw);
+    if (v.image_path && !communityImagePath(v.image_path, userId)) return fail('Invalid community image path.');
+    if (!v.body && !v.image_path && !v.achievement_key) return fail('Write something or add a photo or achievement.');
+    let row: { id: string };
+    if (v.achievement_key) {
+      const draft = check(await sb.from('community_posts').select('id,status')
+        .eq('author_id', userId).eq('achievement_key', v.achievement_key).eq('post_type', 'achievement').maybeSingle());
+      if (!draft || draft.status !== 'pending_approval') return fail('This achievement has already been shared or is not available.');
+      row = check(await sb.from('community_posts').update({
+        body: v.body,
+        image_path: v.image_path ?? null,
+        status: 'published',
+      }).eq('id', draft.id).eq('status', 'pending_approval').select('id').single());
+    } else {
+      row = check(await sb.from('community_posts').insert({
+        author_id: userId,
+        body: v.body,
+        image_path: v.image_path ?? null,
+      }).select('id').single());
+    }
+    return { id: row.id as string };
+  }, 20);
+}
+
+export async function editCommunityPost(postId: string, body: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(postId);
+    const text = z.string().trim().min(1).max(3000).parse(body);
+    check(await sb.from('community_posts').update({ body: text }).eq('id', postId).eq('author_id', userId).eq('post_type', 'standard').select('id').single());
+    return null;
+  }, 30);
+}
+
+export async function deleteCommunityPost(postId: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(postId);
+    const post = check(await sb.from('community_posts').select('image_path').eq('id', postId).eq('author_id', userId).maybeSingle());
+    if (!post) return fail('Post not found.');
+    if (post.image_path) {
+      const { error } = await sb.storage.from('community-media').remove([post.image_path]);
+      if (error) throw error;
+    }
+    check(await sb.from('community_posts').delete().eq('id', postId).eq('author_id', userId).select('id').single());
+    return null;
+  }, 30);
+}
+
+export async function reviewAchievementPost(postId: string, approved: boolean) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(postId);
+    z.boolean().parse(approved);
+    if (approved) {
+      check(await sb.from('community_posts').update({ status: 'published' }).eq('id', postId).eq('author_id', userId).eq('status', 'pending_approval').select('id').single());
+    } else {
+      check(await sb.from('community_posts').delete().eq('id', postId).eq('author_id', userId).eq('status', 'pending_approval').select('id').single());
+    }
+    return null;
+  }, 30);
+}
+
+export async function toggleCommunityLike(postId: string, liked: boolean) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(postId);
+    z.boolean().parse(liked);
+    if (liked) check(await sb.from('community_likes').upsert({ post_id: postId, user_id: userId }, { onConflict: 'post_id,user_id', ignoreDuplicates: true }).select('post_id'));
+    else check(await sb.from('community_likes').delete().eq('post_id', postId).eq('user_id', userId).select('post_id'));
+    return null;
+  }, 60);
+}
+
+export async function addCommunityComment(postId: string, body: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(postId);
+    const text = z.string().trim().min(1).max(2000).parse(body);
+    check(await sb.from('community_comments').insert({ post_id: postId, author_id: userId, body: text }).select('id').single());
+    return null;
+  }, 60);
+}
+
+export async function deleteCommunityComment(commentId: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(commentId);
+    check(await sb.from('community_comments').delete().eq('id', commentId).eq('author_id', userId).select('id').single());
+    return null;
+  }, 30);
+}
+
+export async function toggleCommunityFollow(targetUserId: string, following: boolean) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(targetUserId);
+    z.boolean().parse(following);
+    if (targetUserId === userId) return fail('You cannot follow yourself.');
+    if (following) check(await sb.from('community_follows').upsert({ follower_id: userId, followee_id: targetUserId }, { onConflict: 'follower_id,followee_id', ignoreDuplicates: true }).select('followee_id'));
+    else check(await sb.from('community_follows').delete().eq('follower_id', userId).eq('followee_id', targetUserId).select('followee_id'));
+    return null;
+  }, 60);
+}
+
+export async function setCommunityBlock(targetUserId: string, blocked: boolean) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(targetUserId);
+    z.boolean().parse(blocked);
+    if (targetUserId === userId) return fail('You cannot block yourself.');
+    if (blocked) {
+      check(await sb.from('community_blocks').upsert({ blocker_id: userId, blocked_id: targetUserId }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }).select('blocked_id'));
+      check(await sb.from('community_follows').delete().eq('follower_id', userId).eq('followee_id', targetUserId));
+      check(await sb.from('community_follows').delete().eq('follower_id', targetUserId).eq('followee_id', userId));
+    } else check(await sb.from('community_blocks').delete().eq('blocker_id', userId).eq('blocked_id', targetUserId).select('blocked_id'));
+    return null;
+  }, 30);
+}
+
+export async function reportCommunityItem(raw: unknown) {
+  return guard(async ({ sb, userId }) => {
+    const v = z.object({
+      target_type: z.enum(['profile','post','comment','message']),
+      target_id: z.string().uuid(),
+      reason: z.string().trim().min(1).max(80),
+      details: z.string().trim().max(1000).default(''),
+    }).parse(raw);
+    check(await sb.from('community_reports').insert({ ...v, reporter_id: userId }).select('id').single());
+    return null;
+  }, 10);
+}
+
+export async function startCommunityConversation(otherUserId: string) {
+  return guard(async ({ sb }) => {
+    z.string().uuid().parse(otherUserId);
+    const id = check(await sb.rpc('start_community_conversation', { p_other_user: otherUserId }));
+    return { id: id as string };
+  }, 20);
+}
+
+export async function sendCommunityMessage(raw: unknown) {
+  return guard(async ({ sb, userId }) => {
+    const v = z.object({
+      conversation_id: z.string().uuid(),
+      body: z.string().trim().max(5000).default(''),
+      image_path: z.string().max(512).nullable().optional(),
+    }).parse(raw);
+    if (v.image_path && !communityImagePath(v.image_path, userId)) return fail('Invalid message image path.');
+    if (!v.body && !v.image_path) return fail('Write a message or attach an image.');
+    const row = check(await sb.from('community_messages').insert({
+      conversation_id: v.conversation_id,
+      sender_id: userId,
+      body: v.body,
+      image_path: v.image_path ?? null,
+    }).select('id').single());
+    return { id: row.id as string };
+  }, 60);
+}
+
+export async function markCommunityConversationRead(conversationId: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(conversationId);
+    check(await sb.from('community_messages').update({ read_at: new Date().toISOString() })
+      .eq('conversation_id', conversationId).neq('sender_id', userId).is('read_at', null));
+    return null;
+  }, 120);
 }
 
 export async function saveSunnahEntry(raw: unknown) {

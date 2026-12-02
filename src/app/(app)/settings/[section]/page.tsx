@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { notFound, useParams, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { saveNotificationPrefs, savePushSubscription, setAvatar, updatePreferences } from '@/app/actions';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { saveNotificationPrefs, savePushSubscription, setAvatar, updateCommunityProfile, updatePreferences } from '@/app/actions';
 import { useApp } from '@/components/data';
 import { Avatar } from '@/components/shell';
 import { PasswordInput, siteUrl } from '@/components/auth-bits';
-import { Button, ConfirmDialog, Field, Input, Segmented, Select, Switch, useToast } from '@/components/ui';
+import { Button, ConfirmDialog, Field, Input, Segmented, Select, Switch, Textarea, useToast } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 import { passwordSchema } from '@/lib/schemas.ts';
 import type { Profile } from '@/lib/types';
@@ -15,6 +15,13 @@ import { PrayerLocationEditor } from '@/components/prayer-location-editor';
 
 const SECTIONS: [string, string][] = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['achievements', 'Achievements'], ['notifications', 'Notifications'], ['prayer', 'Prayer and location'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']];
 const Panel = ({ children }: { children: ReactNode }) => <div className="card space-y-5 p-6">{children}</div>;
+type CommunityProfilePreferences = {
+  username: string;
+  bio: string;
+  visibility: 'public' | 'private';
+  show_posts: boolean;
+  show_achievements: boolean;
+};
 
 function usePrefs() {
   const { profile, setProfile } = useApp();
@@ -25,6 +32,64 @@ function usePrefs() {
     if (!r.ok) { toast('error', r.error); return false; }
     setProfile(next); toast('ok', ok); return true;
   };
+}
+
+function CommunityProfileSettings({ userId }: { userId: string }) {
+  const toast = useToast();
+  const [values, setValues] = useState<CommunityProfilePreferences | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    createClient().from('community_profiles')
+      .select('username,bio,visibility,show_posts,show_achievements')
+      .eq('user_id', userId).maybeSingle()
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+        if (loadError) setError('Could not load community profile settings.');
+        else if (data) setValues(data as CommunityProfilePreferences);
+        else setError('Community profile settings are unavailable. Apply the community database migrations.');
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, [userId]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!values) return;
+    setBusy(true);
+    const next = { ...values, username: values.username.trim().toLowerCase(), bio: values.bio.trim() };
+    const result = await updateCommunityProfile(next);
+    setBusy(false);
+    if (!result.ok) { toast('error', result.error); return; }
+    setValues(next);
+    toast('ok', 'Community profile saved');
+  };
+
+  return (
+    <section className="space-y-4 border-t border-line/10 pt-5">
+      <div>
+        <h2 className="font-sans text-base font-semibold">Community profile</h2>
+        <p className="mt-1 text-sm text-muted">Choose how people can find and view you in the Community.</p>
+      </div>
+      {loading ? <p className="text-sm text-muted">Loading community profile settings…</p>
+        : error ? <p role="alert" className="text-sm text-danger">{error}</p>
+        : values && <form className="space-y-4" onSubmit={save}>
+          <Field label="Username" hint="Use 3–30 lowercase letters, numbers, or underscores.">{id => <Input id={id} minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" value={values.username} onChange={event => setValues({ ...values, username: event.target.value })} />}</Field>
+          <Field label="Bio">{id => <Textarea id={id} maxLength={500} value={values.bio} onChange={event => setValues({ ...values, bio: event.target.value })} placeholder="A short introduction (optional)" />}</Field>
+          <Field label="Profile visibility">{id => <Select id={id} value={values.visibility} onChange={event => setValues({ ...values, visibility: event.target.value as CommunityProfilePreferences['visibility'] })}><option value="private">Private — only you</option><option value="public">Public — discoverable in People</option></Select>}</Field>
+          <Switch label="Show my posts on my profile" checked={values.show_posts} onChange={show_posts => setValues({ ...values, show_posts })} />
+          <Switch label="Show achievements publicly" checked={values.show_achievements} onChange={show_achievements => setValues({ ...values, show_achievements })} />
+          <p className="text-xs text-muted">Your email, habits, goals, prayer preferences, and private account data are never shown on your community profile.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button type="submit" variant="primary" loading={busy}>Save community profile</Button>
+            {values.visibility === 'public' && <Link className="text-sm text-accent-strong underline underline-offset-4" href={`/community/u/${values.username}`}>View public profile</Link>}
+          </div>
+        </form>}
+    </section>
+  );
 }
 
 function Personal() {
@@ -76,6 +141,7 @@ function Personal() {
       <hr className="hairline" />
       <Field label="Email" hint="Changing your email requires confirmation.">{(id) => <Input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
       <Button loading={busy === 'email'} disabled={!email.trim() || email.trim().toLowerCase() === profile.email} onClick={changeEmail}>Change email</Button>
+      <CommunityProfileSettings userId={profile.id} />
     </Panel>
   );
 }

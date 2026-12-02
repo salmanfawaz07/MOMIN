@@ -34,5 +34,22 @@ export interface PrayerPreferences {
   calculation_method: 'MWL'|'ISNA'|'Egypt'|'Makkah'|'Karachi'|'Tehran'|'Jafari';
   asr_method: 'standard'|'hanafi'; prayer_notifications: boolean;
 }
+export interface CommunityProfile {
+  user_id: string; username: string; display_name: string; avatar_url: string|null;
+  bio: string; visibility: 'public'|'private'; show_posts: boolean;
+  show_achievements: boolean; created_at: string;
+}
+export interface CommunityPost {
+  id: string; author_id: string; body: string; image_path: string|null;
+  post_type: 'standard'|'achievement'; achievement_key: string|null;
+  status: 'pending_approval'|'published'; created_at: string; updated_at: string;
+}
+export interface CommunityComment {
+  id: string; post_id: string; author_id: string; body: string; created_at: string;
+}
+export interface CommunityMessage {
+  id: string; conversation_id: string; sender_id: string; body: string;
+  image_path: string|null; created_at: string; read_at: string|null;
+}
 export type { Recurrence, HabitType };
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };

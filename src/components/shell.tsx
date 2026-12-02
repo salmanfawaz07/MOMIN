@@ -1,5 +1,5 @@
 'use client';
-import { Bell, CalendarDays, BarChart3, ListChecks, Home, MoonStar } from 'lucide-react';
+import { Bell, CalendarDays, BarChart3, ListChecks, Home, MoonStar, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -10,7 +10,7 @@ import { minutesNowIn } from '@/lib/dates.ts';
 import { habitDayStates } from '@/lib/schedule.ts';
 import { cn, initials } from '@/lib/utils';
 
-const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/sunnah', label: 'Sunnah', Icon: MoonStar }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/sunnah', label: 'Sunnah', Icon: MoonStar }, { href: '/community', label: 'Community', Icon: Users }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
 export function Avatar({ size = 32 }: { size?: number }) {
   const { profile } = useApp();
   return profile.avatar_url
@@ -111,7 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-16 md:pt-10">{children}</main>
-      <nav aria-label="Main" className="safe-b fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-2xl border border-line/15 bg-surface/80 shadow-soft backdrop-blur-2xl md:hidden">
+      <nav aria-label="Main" className="safe-b fixed inset-x-2 bottom-2 z-30 grid grid-cols-6 rounded-2xl border border-line/15 bg-surface/80 shadow-soft backdrop-blur-2xl md:hidden">
         {NAV.map(({ href, label, Icon }) => (
           <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px]', path === href ? 'text-accent-strong' : 'text-muted')}>
             <Icon className="h-5 w-5" aria-hidden />{label}
