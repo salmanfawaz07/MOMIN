@@ -84,19 +84,21 @@ export default function HabitsPage() {
     <div className="animate-rise min-w-0 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="serif text-4xl sm:text-5xl">Habits</h1>
-        <Button variant="primary" onClick={() => open(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!selectionMode
+            ? <>
+              <Button size="sm" variant="ghost" onClick={() => setSelectionMode(true)}><Trash2 className="h-4 w-4"/>Delete habits</Button>
+              <Button variant="primary" onClick={() => open(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
+            </>
+            : <>
+              <span className="text-sm text-muted">{selected.size} selected</span>
+              <Button size="sm" onClick={() => setSelected(new Set(list.map((habit) => habit.id)))}>Select All</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselect All</Button>
+              <Button size="sm" variant="danger" disabled={selected.size === 0} onClick={() => setBulkConfirm(true)}><Trash2 className="h-4 w-4"/>Delete Selected</Button>
+              <Button size="sm" variant="ghost" onClick={exitSelection}>Cancel</Button>
+            </>}
+        </div>
       </div>
-      {section === 'habits' && <div className="flex flex-wrap items-center gap-2">
-        {!selectionMode
-          ? <Button size="sm" onClick={() => setSelectionMode(true)}><Trash2 className="h-4 w-4"/>Select habits</Button>
-          : <>
-            <Button size="sm" onClick={() => setSelected(new Set(list.map((habit) => habit.id)))}>Select All</Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselect All</Button>
-            <span className="mx-1 text-sm text-muted">{selected.size} selected</span>
-            <Button size="sm" variant="danger" disabled={selected.size === 0} onClick={() => setBulkConfirm(true)}><Trash2 className="h-4 w-4"/>Delete Selected</Button>
-            <Button size="sm" variant="ghost" onClick={exitSelection}>Cancel</Button>
-          </>}
-      </div>}
       <Segmented label="Habits section" value={section} onChange={setSection} options={[{ value:'habits', label:'My Habits' }, { value:'goals', label:'My Goals' }]} />
       {section === 'goals' ? <Goals /> : <>
       <div className="flex flex-wrap items-center gap-3">
