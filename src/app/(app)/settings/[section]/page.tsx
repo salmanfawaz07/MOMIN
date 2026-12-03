@@ -10,6 +10,8 @@ import { Button, ConfirmDialog, Field, Input, Segmented, Select, Switch, Textare
 import { createClient } from '@/lib/supabase/client';
 import { passwordSchema } from '@/lib/schemas.ts';
 import type { Profile } from '@/lib/types';
+import { prayerTimeFor, type PrayerName } from '@/lib/prayer-times';
+import { formatTime } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
 import { PrayerLocationEditor } from '@/components/prayer-location-editor';
 
@@ -190,7 +192,7 @@ function DateTime() {
 
 function Prayer() {
   const [location,setLocation]=useState('');
-  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Choose your prayer calculation method and Asr convention. Location can be selected by name or browser location.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
+  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Use your device location or search for a place. Prayer times use saved coordinates, timezone, calculation method, and Asr convention.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
 }
 
 function urlBase64ToUint8Array(value: string) {
@@ -202,17 +204,19 @@ function urlBase64ToUint8Array(value: string) {
 
 async function registerPushSubscription() {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  if (!publicKey) throw new Error('Background push is not configured for this deployment.');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser does not support background push notifications.');
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(publicKey) });
   const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
-  await savePushSubscription({ endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth,user_agent:navigator.userAgent });
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('The browser did not provide a complete push subscription.');
+  const saved = await savePushSubscription({ endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth,user_agent:navigator.userAgent });
+  if (!saved.ok) throw new Error(saved.error);
 }
 
 function Notifications() {
-  const { notif, setNotif, habits, latest, fmtTime } = useApp();
+  const { notif, setNotif, habits, latest, prayerPreferences, prayerTimes } = useApp();
   const toast = useToast();
   const supported = typeof Notification !== 'undefined';
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(supported ? Notification.permission : 'unsupported');
@@ -224,12 +228,18 @@ function Notifications() {
       if (p === 'default') p = await Notification.requestPermission();
       setPerm(p);
       if (p !== 'granted') { toast('error', 'Notification permission was not granted.'); return; }
-      await registerPushSubscription().catch(() => toast('error','Device registration was unavailable, but browser reminders remain active.'));
+      try {
+        await registerPushSubscription();
+      } catch (cause) {
+        toast('error', cause instanceof Error ? `${cause.message} Reminders can only appear while MOMIN is open.` : 'Background push registration failed. Reminders can only appear while MOMIN is open.');
+      }
     }
     persist({ ...notif, enabled: on });
   };
   const muted = new Set(notif.preferences.muted_habits ?? []);
   const setMuted = (id: string, on: boolean) => { const s = new Set(muted); on ? s.delete(id) : s.add(id); persist({ ...notif, preferences: { ...notif.preferences, muted_habits: [...s] } }); };
+  const mutedPrayers = new Set(notif.preferences.muted_prayers ?? []);
+  const setPrayerMuted = (name: PrayerName, on: boolean) => { const s = new Set(mutedPrayers); on ? s.delete(name) : s.add(name); persist({ ...notif, preferences: { ...notif.preferences, muted_prayers: [...s] } }); };
   return (
     <Panel>
       <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className={perm === 'granted' ? 'text-xs text-accent-strong' : perm === 'default' || perm === 'denied' ? 'text-xs text-amber-strong' : 'text-xs text-muted'}>{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
@@ -241,10 +251,20 @@ function Notifications() {
       <div>
         <p className="mb-2 text-[13px] font-medium">Per-habit reminders</p>
         {habits.filter((h) => h.status === 'active').length === 0 ? <p className="text-sm text-muted">No active habits.</p> : (
-          <ul className="divide-y divide-line/10">{habits.filter((h) => h.status === 'active').map((h) => { const t = latest(h.id)?.reminder_time; return <li key={h.id} className="flex items-center justify-between gap-3 py-2.5"><div className="min-w-0"><p className="truncate text-sm">{h.name}</p><p className="text-xs text-muted">{t ? fmtTime(t) : 'No reminder time set'}</p></div><Switch label={`Reminder for ${h.name}`} checked={!!t && !muted.has(h.id)} disabled={!t} onChange={(v) => setMuted(h.id, v)} /></li>; })}</ul>
+          <ul className="divide-y divide-line/10">{habits.filter((h) => h.status === 'active').map((h) => { const t = latest(h.id)?.reminder_time; return <li key={h.id} className="flex items-center justify-between gap-3 py-2.5"><div className="min-w-0"><p className="truncate text-sm">{h.name}</p><p className="text-xs text-muted">{t ? formatTime(t, true) : 'No reminder time set'}</p></div><Switch label={`Reminder for ${h.name}`} checked={!!t && !muted.has(h.id)} disabled={!t} onChange={(v) => setMuted(h.id, v)} /></li>; })}</ul>
         )}
       </div>
-      <p className="text-xs text-muted">Reminders are delivered while MOMIN is open in a browser tab. Reminder times are set per habit in the habit editor.</p>
+      {prayerPreferences?.prayer_notifications && <div>
+        <p className="mb-2 text-[13px] font-medium">Individual Salah reminders</p>
+        <ul className="divide-y divide-line/10">{(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as PrayerName[]).map(name => {
+          const time = prayerTimeFor(prayerTimes, name);
+          return <li key={name} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0"><p className="text-sm">{name}</p><p className="text-xs text-muted">{time ? formatTime(time, true) : 'Prayer time unavailable'}</p></div>
+            <Switch label={`Reminder for ${name}`} checked={!mutedPrayers.has(name)} onChange={on => setPrayerMuted(name, !on)} />
+          </li>;
+        })}</ul>
+      </div>}
+      <p className="text-xs text-muted">Background reminders use scheduled Web Push when supported and configured; otherwise browser reminders only run while MOMIN is open. Delivery depends on browser permission, device connectivity, and the configured scheduler.</p>
     </Panel>
   );
 }

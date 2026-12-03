@@ -6,6 +6,8 @@ import { addDays, formatDate, formatTime, todayIn, type YMD } from '@/lib/dates.
 import { aggregateDays, overallStreaks, sortVersions, statusFromValue, versionFor, type CompletionLite, type DayAgg, type DayCell, type ScheduleVersion } from '@/lib/schedule.ts';
 import type { CompletionInput } from '@/lib/schemas.ts';
 import type { Category, Completion, Habit, NotifPrefs, Profile } from '@/lib/types';
+import type { PrayerPreferences } from '@/lib/types';
+import { fetchPrayerTimes, type PrayerTimes } from '@/lib/prayer-times';
 import { useToast } from './ui';
 
 interface AppData {
@@ -14,6 +16,12 @@ interface AppData {
   versionsBy: Map<string, ScheduleVersion[]>;
   compsBy: Map<string, Map<YMD, Completion>>;
   notif: NotifPrefs; setNotif: (n: NotifPrefs) => void;
+  prayerPreferences: PrayerPreferences | null;
+  prayerPreferencesLoading: boolean;
+  prayerTimes: PrayerTimes | null;
+  prayerTimesLoading: boolean;
+  prayerTimesError: string | null;
+  prayerTimezone: string;
   loading: boolean; error: string | null;
   reload: (what?: 'all' | 'habits' | 'completions') => Promise<void>;
   today: YMD; now: Date;
@@ -43,7 +51,7 @@ async function fetchStructure() {
   const sb = createClient();
   const [c, h, s] = await Promise.all([
     sb.from('categories').select('id, name, icon').order('name'),
-    sb.from('habits').select('id, category_id, name, description, icon, habit_type, target_value, unit, increment, threshold, status, created_at').order('created_at'),
+    sb.from('habits').select('id, category_id, name, description, icon, prayer_key, habit_type, target_value, unit, increment, threshold, status, created_at').order('created_at'),
     sb.from('habit_schedules').select('habit_id, effective_from, recurrence_type, selected_days, weekly_target, interval_days, start_date, end_date, reminder_time, active'),
   ]);
   for (const r of [c, h, s]) if (r.error) throw r.error;
@@ -62,6 +70,12 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
   const [schedules, setSchedules] = useState<ScheduleVersion[]>([]);
   const [comps, setComps] = useState<Completion[]>([]);
   const [notif, setNotif] = useState<NotifPrefs>({ enabled: false, preferences: {} });
+  const [prayerPreferences, setPrayerPreferences] = useState<PrayerPreferences | null>(null);
+  const [prayerPreferencesLoading, setPrayerPreferencesLoading] = useState(true);
+  const [prayerTimes, setPrayerTimes] = useState<PrayerTimes | null>(null);
+  const [prayerTimesLoading, setPrayerTimesLoading] = useState(false);
+  const [prayerTimesError, setPrayerTimesError] = useState<string | null>(null);
+  const [prayerRefresh, setPrayerRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -78,6 +92,16 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
       if (what === 'all') jobs.push((async () => {
         const { data } = await createClient().from('notification_preferences').select('enabled, preferences').maybeSingle();
         if (data) setNotif({ enabled: data.enabled, preferences: data.preferences ?? {} });
+        setPrayerPreferencesLoading(true);
+        const { data: prayer, error: prayerError } = await createClient().from('prayer_preferences').select('*').maybeSingle();
+        if (prayerError) {
+          setPrayerPreferences(null);
+          setPrayerTimesError('Saved prayer preferences could not be loaded.');
+        } else {
+          setPrayerPreferences(prayer as PrayerPreferences | null);
+          setPrayerTimesError(null);
+        }
+        setPrayerPreferencesLoading(false);
       })());
       await Promise.all(jobs);
       setError(null);
@@ -88,6 +112,45 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
   }, []);
 
   useEffect(() => { reload('all'); }, [reload]);
+  useEffect(() => {
+    const refresh = () => {
+      setPrayerRefresh((value) => value + 1);
+      void reload('all');
+    };
+    window.addEventListener('momin:prayer-preferences-updated', refresh);
+    return () => window.removeEventListener('momin:prayer-preferences-updated', refresh);
+  }, [reload]);
+  const prayerTimezone = prayerPreferences?.timezone || profile.timezone;
+  const prayerDate = useMemo(() => todayIn(prayerTimezone, now), [prayerTimezone, now]);
+  useEffect(() => {
+    let active = true;
+    if (!prayerPreferences || prayerPreferences.latitude == null || prayerPreferences.longitude == null) {
+      setPrayerTimes(null);
+      setPrayerTimesError(null);
+      setPrayerTimesLoading(false);
+      return;
+    }
+    setPrayerTimesLoading(true);
+    setPrayerTimesError(null);
+    fetchPrayerTimes(
+      Number(prayerPreferences.latitude),
+      Number(prayerPreferences.longitude),
+      prayerTimezone,
+      prayerPreferences.calculation_method,
+      prayerPreferences.asr_method,
+      prayerDate,
+    ).then(({ times }) => {
+      if (active) setPrayerTimes(times);
+    }).catch((cause: unknown) => {
+      if (active) {
+        setPrayerTimes(null);
+        setPrayerTimesError(cause instanceof Error ? cause.message : 'Prayer times could not be calculated.');
+      }
+    }).finally(() => {
+      if (active) setPrayerTimesLoading(false);
+    });
+    return () => { active = false; };
+  }, [prayerPreferences, prayerDate, prayerTimezone, prayerRefresh]);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { // pick up changes made on another device when the tab regains focus
     const f = () => { if (document.visibilityState === 'visible') reload('completions'); };
@@ -135,6 +198,6 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
   }, [habits, toast]);
 
   const latest = useCallback((id: string) => { const vs = versionsBy.get(id) ?? []; return versionFor(vs, today) ?? vs[vs.length - 1] ?? null; }, [versionsBy, today]);
-  const value: AppData = { profile, setProfile, categories, habits, versionsBy, compsBy, notif, setNotif, loading, error, reload, today, now, history, overall, record, isBusy: (h, d) => busy.has(`${h}:${d}`), fmtDate: (d) => formatDate(d, profile.date_format), fmtTime: (t) => formatTime(t, profile.time_format === '12h'), latest };
+  const value: AppData = { profile, setProfile, categories, habits, versionsBy, compsBy, notif, setNotif, prayerPreferences, prayerPreferencesLoading, prayerTimes, prayerTimesLoading, prayerTimesError, prayerTimezone, loading, error, reload, today, now, history, overall, record, isBusy: (h, d) => busy.has(`${h}:${d}`), fmtDate: (d) => formatDate(d, profile.date_format), fmtTime: (t) => formatTime(t, profile.time_format === '12h'), latest };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth } from '../src/lib/dates.ts';
+import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime } from '../src/lib/dates.ts';
 import { aggregateDays, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
 import { habitSchema } from '../src/lib/schemas.ts';
+import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
@@ -29,6 +30,59 @@ test('date helpers are timezone-safe', () => {
   assert.equal(endOfMonth('2026-02-10'), '2026-02-28');
   assert.equal(addMonths('2026-12-15', 1), '2027-01-01');
   assert.ok(isValidYMD('2026-02-28') && !isValidYMD('2026-02-30') && !isValidYMD('x'));
+});
+
+test('prayer and habit times can display in 12-hour format and sort by local time', () => {
+  assert.equal(formatTime('00:05', true), '12:05 AM');
+  assert.equal(formatTime('13:30', true), '1:30 PM');
+  assert.equal(minutesOfTime('05:10'), 310);
+  assert.equal(minutesOfTime('18:45'), 1125);
+  assert.equal(minutesOfTime(null), null);
+});
+
+test('prayer times use the saved local date, method, madhab and IANA timezone metadata', async () => {
+  const originalFetch = globalThis.fetch;
+  let requested: URL | null = null;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    requested = new URL(String(input));
+    return new Response(JSON.stringify({
+      data: {
+        timings: { Fajr: '05:11 (PKT)', Dhuhr: '12:03 (PKT)', Asr: '15:22 (PKT)', Maghrib: '17:41 (PKT)', Isha: '19:01 (PKT)' },
+        meta: { timezone: 'Asia/Karachi' },
+      },
+    }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const result = await fetchPrayerTimes(24.86, 67.01, 'Asia/Karachi', 'Karachi', 'hanafi', '2026-11-28');
+    assert.ok(requested);
+    assert.match(requested!.pathname, /timings\/28-11-2026$/);
+    assert.equal(requested!.searchParams.get('method'), '1');
+    assert.equal(requested!.searchParams.get('school'), '1');
+    assert.deepEqual(result.times, { Fajr: '05:11', Dhuhr: '12:03', Asr: '15:22', Maghrib: '17:41', Isha: '19:01' });
+    assert.equal(result.timezone, 'Asia/Karachi');
+    assert.equal(result.timezoneDetected, true);
+    assert.equal(prayerTimeFor(result.times, 'Dhuhr'), '12:03');
+    assert.equal(prayerTimeFor(result.times, 'invalid'), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('prayer-time location resolution does not claim an unreported timezone', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    data: {
+      timings: { Fajr: '05:11', Dhuhr: '12:03', Asr: '15:22', Maghrib: '17:41', Isha: '19:01' },
+      meta: {},
+    },
+  }), { status: 200 })) as typeof fetch;
+  try {
+    const result = await fetchPrayerTimes(0, 0, 'Etc/UTC', 'MWL', 'standard', '2026-11-28');
+    assert.equal(result.timezone, 'Etc/UTC');
+    assert.equal(result.timezoneDetected, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('weekday and custom recurrence', () => {

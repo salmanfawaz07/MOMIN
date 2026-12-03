@@ -11,9 +11,10 @@ import { habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { IslamicDashboard } from '@/components/islamic-dashboard';
+import { minutesOfTime, prayerTimeFor } from '@/lib/prayer-times';
 
 export default function HomePage() {
-  const { profile, habits, versionsBy, compsBy, today, loading, error, reload, history, overall, latest, fmtDate } = useApp();
+  const { profile, habits, versionsBy, compsBy, today, loading, error, reload, history, overall, latest, fmtDate, prayerTimes } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<Habit | null>(null);
@@ -42,9 +43,13 @@ export default function HomePage() {
       const weekly = v?.recurrence_type === 'weekly_target' ? { done: weeklyDone(comps, today, profile.week_start), target: v.weekly_target ?? 1 } : null;
       out.push({ habit: h, cell, weekly });
     }
-    const rank = (s: string) => (s === 'completed' ? 1 : 0);
-    return out.sort((a, b) => rank(a.cell.state) - rank(b.cell.state) || (latest(a.habit.id)?.reminder_time ?? '99') .localeCompare(latest(b.habit.id)?.reminder_time ?? '99') || a.habit.name.localeCompare(b.habit.name));
-  }, [habits, versionsBy, compsBy, today, profile.week_start, latest]);
+    const timeFor = (habit: Habit) => prayerTimeFor(prayerTimes, habit.prayer_key) ?? latest(habit.id)?.reminder_time;
+    return out.sort((a, b) => {
+      const aTime = minutesOfTime(timeFor(a.habit)) ?? Number.POSITIVE_INFINITY;
+      const bTime = minutesOfTime(timeFor(b.habit)) ?? Number.POSITIVE_INFINITY;
+      return aTime - bTime || a.habit.name.localeCompare(b.habit.name);
+    });
+  }, [habits, versionsBy, compsBy, today, profile.week_start, latest, prayerTimes]);
 
   const total = items.length;
   const completed = items.filter((i) => i.cell.state === 'completed').length;

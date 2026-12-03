@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Wordmark } from './brand';
 import { useApp } from './data';
 import { Popover } from './ui';
-import { minutesNowIn } from '@/lib/dates.ts';
+import { minutesNowIn, todayIn } from '@/lib/dates.ts';
+import { prayerTimeFor } from '@/lib/prayer-times';
 import { habitDayStates } from '@/lib/schedule.ts';
 import { cn, initials } from '@/lib/utils';
 
@@ -42,12 +43,31 @@ function useReminders() {
 
 /** Fires browser notifications only when the user has enabled them AND granted permission. Works while MOMIN is open. */
 function ReminderNotifier() {
-  const { notif, today, now, profile, habits, versionsBy, compsBy } = useApp();
+  const { notif, today, now, profile, habits, versionsBy, compsBy, prayerPreferences, prayerTimes, prayerTimezone } = useApp();
   const fired = useRef(new Set<string>());
+  const pending = useRef(new Set<string>());
   useEffect(() => {
     if (!notif.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const mins = minutesNowIn(profile.timezone, now);
-    const fire = (key: string, body: string) => { if (fired.current.has(key)) return; fired.current.add(key); try { new Notification('MOMIN', { body, tag: key }); } catch { /* unsupported */ } };
+    const storageKey = `momin-notifications-fired:${profile.id}`;
+    let persisted: string[] = [];
+    try { persisted = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { /* unavailable storage */ }
+    const fire = (key: string, body: string) => {
+      if (fired.current.has(key) || pending.current.has(key) || persisted.includes(key)) return;
+      pending.current.add(key);
+      void (async () => {
+        try {
+          if ('serviceWorker' in navigator) {
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification('MOMIN', { body, tag: key });
+          } else new Notification('MOMIN', { body, tag: key });
+          fired.current.add(key);
+          persisted.push(key);
+          localStorage.setItem(storageKey, JSON.stringify(persisted.slice(-200)));
+        } catch { /* notifications may become unavailable after permission changes */ }
+        finally { pending.current.delete(key); }
+      })();
+    };
     const muted = new Set(notif.preferences.muted_habits ?? []);
     let open = 0;
     for (const h of habits) {
@@ -65,7 +85,20 @@ function ReminderNotifier() {
     }
     const dt = notif.preferences.daily_time;
     if (dt && open > 0) { const [hh, mm] = dt.split(':').map(Number); if (mins >= hh * 60 + mm && mins - (hh * 60 + mm) <= 5) fire(`${today}:daily`, String(open)); }
-  }, [notif, today, now, profile, habits, versionsBy, compsBy]);
+    if (prayerPreferences?.prayer_notifications && prayerTimes) {
+      const prayerDate = todayIn(prayerTimezone, now);
+      const prayerMins = minutesNowIn(prayerTimezone, now);
+      const mutedPrayers = new Set<string>(notif.preferences.muted_prayers ?? []);
+      for (const prayer of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+        if (mutedPrayers.has(prayer)) continue;
+        const time = prayerTimeFor(prayerTimes, prayer);
+        if (!time) continue;
+        const [hour, minute] = time.split(':').map(Number);
+        const due = hour * 60 + minute;
+        if (prayerMins >= due && prayerMins - due <= 5) fire(`${prayerDate}:prayer:${prayer}`, `${prayer} Salah`);
+      }
+    }
+  }, [notif, today, now, profile, habits, versionsBy, compsBy, prayerPreferences, prayerTimes, prayerTimezone]);
   return null;
 }
 

@@ -5,12 +5,13 @@ import { deleteHabit, setHabitStatus } from '@/app/actions';
 import { useApp } from '@/components/data';
 import { HabitFormDialog } from '@/components/habit-form';
 import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Popover, Segmented, Select, Skeleton, useToast } from '@/components/ui';
-import { WEEKDAY_SHORT, weekdayOrder } from '@/lib/dates.ts';
+import { formatTime, WEEKDAY_SHORT, weekdayOrder } from '@/lib/dates.ts';
 import { HabitIcon } from '@/lib/icons';
 import { habitStreak, type ScheduleVersion } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Goals } from '@/components/goals';
+import { minutesOfTime, prayerTimeFor } from '@/lib/prayer-times';
 
 function scheduleSummary(v: ScheduleVersion | null, weekStart: number) {
   if (!v) return '';
@@ -23,7 +24,7 @@ function scheduleSummary(v: ScheduleVersion | null, weekStart: number) {
 }
 
 export default function HabitsPage() {
-  const { habits, categories, versionsBy, compsBy, profile, today, loading, error, reload, latest, fmtDate } = useApp();
+  const { habits, categories, versionsBy, compsBy, profile, today, loading, error, reload, latest, fmtDate, prayerTimes } = useApp();
   const toast = useToast();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
@@ -34,7 +35,13 @@ export default function HabitsPage() {
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<'habits'|'goals'>('habits');
 
-  const list = useMemo(() => habits.filter((h) => h.status === status && (!cat || (cat === '__none' ? !h.category_id : h.category_id === cat)) && (!q.trim() || (h.name + ' ' + h.description).toLowerCase().includes(q.trim().toLowerCase()))), [habits, status, cat, q]);
+  const list = useMemo(() => habits
+    .filter((h) => h.status === status && (!cat || (cat === '__none' ? !h.category_id : h.category_id === cat)) && (!q.trim() || (h.name + ' ' + h.description).toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => {
+      const aTime = minutesOfTime(prayerTimeFor(prayerTimes, a.prayer_key) ?? latest(a.id)?.reminder_time) ?? Number.POSITIVE_INFINITY;
+      const bTime = minutesOfTime(prayerTimeFor(prayerTimes, b.prayer_key) ?? latest(b.id)?.reminder_time) ?? Number.POSITIVE_INFINITY;
+      return aTime - bTime || a.name.localeCompare(b.name);
+    }), [habits, status, cat, q, prayerTimes, latest]);
   const streaks = useMemo(() => new Map(list.map((h) => [h.id, habitStreak(versionsBy.get(h.id) ?? [], compsBy.get(h.id) ?? new Map(), today, profile.week_start)])), [list, versionsBy, compsBy, today, profile.week_start]);
   const counts = useMemo(() => ({ active: habits.filter((h) => h.status === 'active').length, paused: habits.filter((h) => h.status === 'paused').length, archived: habits.filter((h) => h.status === 'archived').length }), [habits]);
 
@@ -76,6 +83,7 @@ export default function HabitsPage() {
               const s = streaks.get(h.id)!;
               const v = latest(h.id);
               const category = categories.find((c) => c.id === h.category_id)?.name;
+              const prayerTime = prayerTimeFor(prayerTimes, h.prayer_key);
               return (
                 <li key={h.id} className={cn('card min-w-0 flex flex-col gap-4 p-5', h.status !== 'active' && 'opacity-80')}>
                   <div className="flex items-start gap-3">
@@ -102,7 +110,7 @@ export default function HabitsPage() {
                     <div><dt className="eyebrow">Type</dt><dd className="mt-1 capitalize">{h.habit_type}{h.target_value ? <span className="text-muted"> · {h.target_value}{h.habit_type === 'duration' ? ' min' : h.unit ? ` ${h.unit}` : ''}</span> : null}</dd></div>
                     <div><dt className="eyebrow">Streak</dt><dd className="mt-1 tabular-nums">{s.current} <span className="text-muted">/ {s.longest} {s.unit === 'week' ? 'wk' : 'd'}</span></dd></div>
                   </dl>
-                  {(category || v?.end_date) && <p className="text-xs text-muted">{[category, v?.end_date ? `Ends ${fmtDate(v.end_date)}` : null].filter(Boolean).join(' · ')}</p>}
+                  {(category || v?.end_date || h.prayer_key || v?.reminder_time) && <p className="text-xs text-muted">{[category, h.prayer_key ? `${h.prayer_key} · ${prayerTime ? formatTime(prayerTime, true) : 'time unavailable'}` : v?.reminder_time ? formatTime(v.reminder_time, true) : null, v?.end_date ? `Ends ${fmtDate(v.end_date)}` : null].filter(Boolean).join(' · ')}</p>}
                 </li>
               );
             })}

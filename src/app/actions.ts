@@ -46,7 +46,7 @@ async function saveHabitImpl({ sb, userId, tz }: Ctx, raw: HabitInput) {
     categoryId = existing?.id ?? check(await sb.from('categories').insert({ user_id: userId, name: v.new_category }).select('id').single()).id;
   }
   const isNumeric = v.habit_type !== 'checkbox';
-  const row = { category_id: categoryId, name: v.name, description: v.description, icon: v.icon, habit_type: v.habit_type, target_value: isNumeric ? v.target_value : null, unit: v.habit_type === 'duration' ? 'min' : isNumeric ? v.unit || null : null, increment: v.increment, threshold: isNumeric ? v.threshold : 100 };
+  const row = { category_id: categoryId, name: v.name, description: v.description, icon: v.icon, prayer_key: v.prayer_key, habit_type: v.habit_type, target_value: isNumeric ? v.target_value : null, unit: v.habit_type === 'duration' ? 'min' : isNumeric ? v.unit || null : null, increment: v.increment, threshold: isNumeric ? v.threshold : 100 };
   const base = { user_id: userId, recurrence_type: v.recurrence_type, selected_days: v.recurrence_type === 'weekdays' ? [...v.selected_days].sort() : [], weekly_target: v.recurrence_type === 'weekly_target' ? v.weekly_target : null, interval_days: v.recurrence_type === 'custom' ? v.interval_days : null, start_date: v.start_date, end_date: v.end_date, reminder_time: v.reminder_time };
   if (!v.id) {
     const { id } = check(await sb.from('habits').insert({ ...row, user_id: userId, status: v.active ? 'active' : 'paused' }).select('id').single());
@@ -236,6 +236,7 @@ export async function savePrayerPreferences(raw: unknown) {
   return guard(async ({ sb, userId }) => {
     const v = prayerPreferenceSchema.parse(raw);
     check(await sb.from('prayer_preferences').upsert({ user_id: userId, ...v }, { onConflict: 'user_id' }).select('user_id').single());
+    revalidatePath('/', 'layout');
     return null;
   }, 30);
 }

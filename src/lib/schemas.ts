@@ -11,6 +11,7 @@ export const habitSchema = z.object({
   category_id: z.string().uuid().nullable().default(null),
   new_category: z.string().trim().max(40).default(''),
   icon: z.string().max(40).nullable().default(null),
+  prayer_key: z.enum(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']).nullable().default(null),
   habit_type: z.enum(['checkbox', 'numeric', 'duration']),
   target_value: z.coerce.number().positive('Must be greater than 0').max(1_000_000).nullable().default(null),
   unit: z.string().trim().max(20).nullable().default(null),
@@ -59,6 +60,7 @@ export const notifSchema = z.object({
   preferences: z.object({
     daily_time: time.nullable().optional(),
     muted_habits: z.array(z.string().uuid()).max(500).optional(),
+    muted_prayers: z.array(z.enum(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'])).max(5).optional(),
     quiet_start: time.nullable().optional(),
     quiet_end: time.nullable().optional(),
   }),

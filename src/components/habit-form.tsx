@@ -24,9 +24,9 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
     if (habit) {
       const vs = sortVersions(versionsBy.get(habit.id) ?? []);
       const s = latest(habit.id) ?? vs[vs.length - 1];
-      return { id: habit.id, name: habit.name, description: habit.description, category_id: habit.category_id, new_category: '', icon: habit.icon, habit_type: habit.habit_type, target_value: habit.target_value, unit: habit.unit, increment: habit.increment, threshold: habit.threshold, recurrence_type: s?.recurrence_type ?? 'daily', selected_days: s?.selected_days ?? [], weekly_target: s?.weekly_target ?? null, interval_days: s?.interval_days ?? null, start_date: s?.start_date ?? today, end_date: s?.end_date ?? null, reminder_time: s?.reminder_time ?? null, active: habit.status === 'active' };
+      return { id: habit.id, name: habit.name, description: habit.description, category_id: habit.category_id, new_category: '', icon: habit.icon, prayer_key: habit.prayer_key, habit_type: habit.habit_type, target_value: habit.target_value, unit: habit.unit, increment: habit.increment, threshold: habit.threshold, recurrence_type: s?.recurrence_type ?? 'daily', selected_days: s?.selected_days ?? [], weekly_target: s?.weekly_target ?? null, interval_days: s?.interval_days ?? null, start_date: s?.start_date ?? today, end_date: s?.end_date ?? null, reminder_time: s?.reminder_time ?? null, active: habit.status === 'active' };
     }
-    return { name: '', description: '', category_id: null, new_category: '', icon: null, habit_type: 'checkbox', target_value: null, unit: null, increment: 1, threshold: 100, recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: today, end_date: null, reminder_time: null, active: true };
+    return { name: '', description: '', category_id: null, new_category: '', icon: null, prayer_key: null, habit_type: 'checkbox', target_value: null, unit: null, increment: 1, threshold: 100, recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: today, end_date: null, reminder_time: null, active: true };
   }, [habit, versionsBy, today, latest]);
 
   const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<HabitInput>({ resolver: zodResolver(habitSchema) as any, defaultValues: defaults });
@@ -51,6 +51,7 @@ export function HabitFormDialog({ habitId, open, onClose }: { habitId: string | 
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
         <Field label="Habit name" error={err('name')}>{(id, a) => <Input id={id} maxLength={80} data-autofocus {...a} {...register('name')} />}</Field>
         <Field label="Description" error={err('description')}>{(id, a) => <Textarea id={id} {...a} {...register('description')} />}</Field>
+        {watch('prayer_key') && <p className="text-xs text-muted">Prayer association: {watch('prayer_key')}. This link is kept when you customise the habit.</p>}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Category" error={err('category_id') ?? err('new_category')}>

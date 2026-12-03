@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from './data';
 import { Input } from './ui';
 import { HabitIcon } from '@/lib/icons';
-import type { YMD } from '@/lib/dates.ts';
+import { prayerTimeFor } from '@/lib/prayer-times';
+import { formatTime, type YMD } from '@/lib/dates.ts';
 import type { DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn, fmtDuration } from '@/lib/utils';
@@ -66,7 +67,7 @@ export function targetText(h: Habit, c: DayCell['completion']) {
 }
 
 export function HabitRow({ habit, date, cell, weekly, onEdit, onDelete, withTimer = true }: { habit: Habit; date: YMD; cell: DayCell; weekly?: { done: number; target: number } | null; onEdit?: (h: Habit) => void; onDelete?: (h: Habit) => void; withTimer?: boolean }) {
-  const { record, isBusy, fmtTime, latest, categories } = useApp();
+  const { record, isBusy, latest, categories, prayerTimes } = useApp();
   const busy = isBusy(habit.id, date);
   const c = cell.completion;
   const done = cell.state === 'completed', partial = cell.state === 'partial';
@@ -74,7 +75,8 @@ export function HabitRow({ habit, date, cell, weekly, onEdit, onDelete, withTime
   const time = latest(habit.id)?.reminder_time;
   const cat = categories.find((x) => x.id === habit.category_id)?.name;
   const tt = targetText(habit, c);
-  const meta = [cat, time ? fmtTime(time) : null, tt, weekly ? `${weekly.done}/${weekly.target} this week` : null, partial ? 'Partial' : null].filter(Boolean);
+  const prayerTime = prayerTimeFor(prayerTimes, habit.prayer_key);
+  const meta = [cat, habit.prayer_key ? `${habit.prayer_key} · ${prayerTime ? formatTime(prayerTime, true) : 'prayer time'}` : time ? formatTime(time, true) : null, tt, weekly ? `${weekly.done}/${weekly.target} this week` : null, partial ? 'Partial' : null].filter(Boolean);
   return (
     <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line/10 bg-surface/65 px-4 py-3.5 shadow-soft backdrop-blur-xl transition', done && 'bg-surface/45')}>
       <button type="button" onClick={toggle} disabled={busy} role="checkbox" aria-checked={done ? true : partial ? 'mixed' : false} aria-label={`${habit.name}: ${done ? 'completed' : partial ? 'partially completed' : 'not completed'}`}
