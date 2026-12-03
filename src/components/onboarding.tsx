@@ -9,11 +9,11 @@ import { todayIn } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
 
 const STEPS = ['Display name', 'Timezone', 'Prayer location', 'Week starts', 'First habit', 'Appearance'];
-export function Onboarding({ initialName }: { initialName: string }) {
+export function Onboarding({ initialName, initialStep = 0 }: { initialName: string; initialStep?: number }) {
   const router = useRouter();
   const detected = useMemo(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }, []);
   const zones = useMemo(() => { try { const z = (Intl as any).supportedValuesOf('timeZone') as string[]; return z.includes(detected) ? z : [detected, ...z]; } catch { return [detected]; } }, [detected]);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [name, setName] = useState(initialName);
   const [tz, setTz] = useState(detected);
   const [hasPrayerLocation, setHasPrayerLocation] = useState(false);

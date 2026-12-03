@@ -6,7 +6,7 @@ import { useApp } from '@/components/data';
 import { HabitFormDialog } from '@/components/habit-form';
 import { HabitRow } from '@/components/habit-controls';
 import { Button, ConfirmDialog, EmptyState, ErrorState, ProgressRing, Skeleton, useToast } from '@/components/ui';
-import { addDays, longDate, startOfWeek, WEEKDAY_SHORT, dow } from '@/lib/dates.ts';
+import { addDays, hijriDateIn, longDate, startOfWeek, WEEKDAY_SHORT, dow } from '@/lib/dates.ts';
 import { habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -14,7 +14,7 @@ import { IslamicDashboard } from '@/components/islamic-dashboard';
 import { minutesOfTime, prayerTimeFor } from '@/lib/prayer-times';
 
 export default function HomePage() {
-  const { profile, habits, versionsBy, compsBy, today, loading, error, reload, history, overall, latest, fmtDate, prayerTimes } = useApp();
+  const { profile, habits, versionsBy, compsBy, today, now, loading, error, reload, history, overall, latest, fmtDate, prayerTimes } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<Habit | null>(null);
@@ -29,7 +29,7 @@ export default function HomePage() {
     if (!result.ok) { toast('error', result.error); return; }
     setDeleting(null);
     await reload('all');
-    toast('ok', 'Habit deleted');
+    toast('ok', 'Habit removed; completion history preserved');
   };
 
   const items = useMemo(() => {
@@ -56,6 +56,7 @@ export default function HomePage() {
   const partial = items.filter((i) => i.cell.state === 'partial').length;
   const remaining = total - completed;
   const ratio = total ? completed / total : 0;
+  const hijri = useMemo(() => hijriDateIn(profile.timezone, now), [profile.timezone, now]);
 
   const week = useMemo(() => { const ws = startOfWeek(today, profile.week_start); const by = new Map(history.days.map((d) => [d.date, d])); return Array.from({ length: 7 }, (_, i) => { const date = addDays(ws, i); return { date, agg: by.get(date) }; }); }, [today, profile.week_start, history]);
   const recent = useMemo(() => {
@@ -70,6 +71,9 @@ export default function HomePage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{longDate(today)}</p>
+          {hijri && <p className="mt-1 text-sm font-medium text-accent-strong" aria-label={`Islamic date ${hijri.day} ${hijri.monthName} ${hijri.year} AH`}>
+            {hijri.day} {hijri.monthName} {hijri.year} AH
+          </p>}
           <h1 className="serif mt-1.5 text-4xl sm:text-5xl">{profile.display_name}</h1>
         </div>
         <Button variant="primary" onClick={() => openForm(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
@@ -137,7 +141,7 @@ export default function HomePage() {
       )}
       <HabitFormDialog habitId={editing} open={open} onClose={() => setOpen(false)} />
       <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} onConfirm={confirmDelete} loading={deleteBusy} danger title="Delete habit" confirmLabel="Delete"
-        message={<>Delete <span className="text-fg">{deleting?.name}</span> and all of its completion records? This cannot be undone. Archive it instead to keep its history.</>} />
+        message={<>Remove <span className="text-fg">{deleting?.name}</span>? Completion history and prayer records will be preserved, and the habit will be moved to Archived.</>} />
     </div>
   );
 }

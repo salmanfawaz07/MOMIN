@@ -24,6 +24,19 @@ No marketing copy, habits, or editorial text ships with the code. Landing slides
    Admins get **Site content** in the profile menu to write the four slides, Terms and Privacy.
 6. Deploy: import the repo in Vercel, set the same four env vars (`SUPABASE_SERVICE_ROLE_KEY` as a server-only secret), set `NEXT_PUBLIC_SITE_URL` to the production URL.
 
+### Android app prototype
+
+The Capacitor Android project is a native shell that loads the existing hosted MOMIN site at `https://mominnoor.vercel.app`. Next.js routes, Server Actions, Supabase SSR cookies, and the current Supabase project remain the source of truth; this is not a static export and does not add or migrate database tables. Capacitor commands do not deploy the website. Native bridge hooks added to the Next.js source will only appear in the app after a compatible website deployment; get explicit approval before deploying those changes to production.
+
+- Current package ID `io.github.salmanfawaz07.momin` is a development-only identifier selected for this prototype. Replace it with the approved permanent Play Store ID before publishing or registering the production app.
+- Open the `android` folder in Android Studio, install the Android SDK requested by the project, and run on a dedicated test account/device. Do not test by creating posts or messages on real user accounts.
+- Use `npm run cap:sync:android` after changing Capacitor config or native plugins. Use `npm run cap:open:android` to open Android Studio. `npm run cap:assets:android` regenerates launcher and splash resources from `assets/icon.svg`.
+- Android foreground location uses the native location permission only when the user asks for their current location. No background-location permission is included. Web/PWA location continues to use the browser path.
+- Email verification and password-reset links retain the existing HTTPS callback. Android App Links are declared for `/auth/callback`; verified automatic opening still requires publishing `/.well-known/assetlinks.json` for the final application ID and signing-certificate fingerprint. Until then, Android may open those links in the browser or show an app chooser.
+- Native push is not implemented. Web Push and the website service worker remain in place; native reminder controls are disabled rather than claiming delivery.
+- The app uses the production website/backend, so use only a dedicated test account and avoid destructive or duplicate-producing operations. The bundled offline page provides a retry state when the hosted site cannot load.
+- Do not create a release AAB with this temporary package ID. A release signing key, final application ID, verified App Links association, Play Console setup, and physical-device regression testing are required first.
+
 ### Push notifications
 
 Generate VAPID keys with `npx web-push generate-vapid-keys`, then configure `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and `CRON_SECRET`. Schedule `POST /api/notifications/send` with a bearer token of `CRON_SECRET` at one-minute intervals. The endpoint sends individual prayer reminders, configured habit reminders, and optional daily reminders via Web Push; successful deliveries are deduplicated and expired subscriptions are deactivated. Background delivery requires browser permission, an active subscription, the configured server secrets, and a working scheduled invocation. If any of these are unavailable, browser reminders only run while MOMIN is open, and delivery is not guaranteed.

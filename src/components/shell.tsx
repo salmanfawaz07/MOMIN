@@ -1,4 +1,5 @@
 'use client';
+import { Capacitor } from '@capacitor/core';
 import { Bell, CalendarDays, BarChart3, ListChecks, Home, MoonStar, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -47,6 +48,7 @@ function ReminderNotifier() {
   const fired = useRef(new Set<string>());
   const pending = useRef(new Set<string>());
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
     if (!notif.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const mins = minutesNowIn(profile.timezone, now);
     const storageKey = `momin-notifications-fired:${profile.id}`;

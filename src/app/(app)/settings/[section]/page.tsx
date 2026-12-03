@@ -1,4 +1,5 @@
 'use client';
+import { Capacitor } from '@capacitor/core';
 import Link from 'next/link';
 import { notFound, useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -203,6 +204,7 @@ function urlBase64ToUint8Array(value: string) {
 }
 
 async function registerPushSubscription() {
+  if (Capacitor.isNativePlatform()) throw new Error('Native push notifications are not configured in this app yet.');
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!publicKey) throw new Error('Background push is not configured for this deployment.');
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser does not support background push notifications.');
@@ -218,8 +220,14 @@ async function registerPushSubscription() {
 function Notifications() {
   const { notif, setNotif, habits, latest, prayerPreferences, prayerTimes } = useApp();
   const toast = useToast();
-  const supported = typeof Notification !== 'undefined';
-  const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(supported ? Notification.permission : 'unsupported');
+  const [nativeApp, setNativeApp] = useState(false);
+  const supported = !nativeApp && typeof Notification !== 'undefined';
+  const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>('unsupported');
+  useEffect(() => {
+    const isNative = Capacitor.isNativePlatform();
+    setNativeApp(isNative);
+    setPerm(isNative || typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+  }, []);
   const persist = async (n: typeof notif) => { const r = await saveNotificationPrefs(n); if (!r.ok) { toast('error', r.error); return; } setNotif(n); };
   const toggle = async (on: boolean) => {
     if (on) {
@@ -242,7 +250,7 @@ function Notifications() {
   const setPrayerMuted = (name: PrayerName, on: boolean) => { const s = new Set(mutedPrayers); on ? s.delete(name) : s.add(name); persist({ ...notif, preferences: { ...notif.preferences, muted_prayers: [...s] } }); };
   return (
     <Panel>
-      <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className={perm === 'granted' ? 'text-xs text-accent-strong' : perm === 'default' || perm === 'denied' ? 'text-xs text-amber-strong' : 'text-xs text-muted'}>{perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={perm === 'denied' || perm === 'unsupported'} /></div>
+      <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-medium">Reminders</p><p className={perm === 'granted' ? 'text-xs text-accent-strong' : perm === 'default' || perm === 'denied' ? 'text-xs text-amber-strong' : 'text-xs text-muted'}>{nativeApp ? 'Native notifications are not configured in this app yet' : perm === 'unsupported' ? 'Not supported by this browser' : perm === 'denied' ? 'Blocked in your browser settings' : perm === 'granted' ? 'Permission granted' : 'Permission not requested yet'}</p></div><Switch label="Reminders" checked={notif.enabled && perm === 'granted'} onChange={toggle} disabled={nativeApp || perm === 'denied' || perm === 'unsupported'} /></div>
       <Field label="Daily reminder time (optional)">{(id) => <div className="flex gap-2"><Input id={id} type="time" className="w-40" value={notif.preferences.daily_time ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, daily_time: e.target.value || null } })} /></div>}</Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Quiet hours start">{(id) => <Input id={id} type="time" value={notif.preferences.quiet_start ?? ''} onChange={(e) => persist({ ...notif, preferences: { ...notif.preferences, quiet_start: e.target.value || null } })} />}</Field>
@@ -264,7 +272,7 @@ function Notifications() {
           </li>;
         })}</ul>
       </div>}
-      <p className="text-xs text-muted">Background reminders use scheduled Web Push when supported and configured; otherwise browser reminders only run while MOMIN is open. Delivery depends on browser permission, device connectivity, and the configured scheduler.</p>
+      <p className="text-xs text-muted">{nativeApp ? 'Native reminders are not yet available. Existing Web Push preferences and delivery remain available on the website.' : 'Background reminders use scheduled Web Push when supported and configured; otherwise browser reminders only run while MOMIN is open. Delivery depends on browser permission, device connectivity, and the configured scheduler.'}</p>
     </Panel>
   );
 }

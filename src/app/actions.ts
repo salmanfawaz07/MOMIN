@@ -3,7 +3,7 @@
 // check → write. Row Level Security and database constraints enforce the same rules a second time.
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { todayIn } from '@/lib/dates.ts';
+import { isValidYMD, todayIn } from '@/lib/dates.ts';
 import { statusFromValue } from '@/lib/schedule.ts';
 import { rateLimit } from '@/lib/ratelimit';
 import { completionSchema, contentSchema, goalSchema, habitSchema, notifSchema, preferencesSchema, prayerPreferenceSchema, slideSchema, sunnahCategorySchema, sunnahEntrySchema, type CompletionInput, type HabitInput, type GoalInput } from '@/lib/schemas.ts';
@@ -72,6 +72,55 @@ export async function saveHabit(raw: HabitInput) {
   return r;
 }
 
+export async function importHabitTemplate(templateId: string, selectedNames?: string[]) {
+  return guard(async ({ sb, userId, tz }) => {
+    z.string().uuid().parse(templateId);
+    const profile = check(await sb.from('profiles').select('onboarded').eq('id', userId).maybeSingle());
+    if (!profile?.onboarded) return fail('Complete your profile and save a location before selecting habits.');
+    const prayer = check(await sb.from('prayer_preferences').select('latitude,longitude').eq('user_id', userId).maybeSingle());
+    if (prayer?.latitude == null || prayer?.longitude == null) return fail('Save a prayer location before selecting habit templates.');
+    const template = check(await sb.from('habit_templates').select('id,key,name,habits').eq('id', templateId).eq('published', true).maybeSingle());
+    if (!template) return fail('Template not found');
+    const existing = check(await sb.from('habits').select('id,name,prayer_key').eq('user_id', userId));
+    const existingNames = new Set((existing ?? []).map((h: { name: string }) => h.name.trim().toLowerCase()));
+    const existingPrayers = new Set((existing ?? []).map((h: { prayer_key: string | null }) => h.prayer_key).filter(Boolean));
+    const items = Array.isArray(template.habits) ? template.habits : [];
+    let added = 0;
+    for (const h of items as Array<{ name:string; description?:string; type?:'checkbox'|'numeric'|'duration'; target?:number; unit?:string; category?:string; icon?:string; prayer_key?:'Fajr'|'Dhuhr'|'Asr'|'Maghrib'|'Isha' }>) {
+      if (h.prayer_key || /^(pray|prayer)\b/i.test(h.name) || /salah/i.test(h.name)) continue;
+      const name = String(h.name ?? '').trim();
+      if (selectedNames && !selectedNames.includes(name)) continue;
+      if (!name || existingNames.has(name.toLowerCase())) continue;
+      const r = await saveHabitImpl({ sb, userId, tz, role: 'user' }, {
+        name,
+        description: h.description ?? '',
+        category_id: null,
+        new_category: h.category ?? '',
+        icon: h.icon ?? null,
+        prayer_key: null,
+        habit_type: h.type ?? 'checkbox',
+        target_value: h.type === 'checkbox' ? null : h.target ?? null,
+        unit: h.type === 'numeric' ? h.unit ?? null : h.type === 'duration' ? 'min' : null,
+        increment: 1,
+        threshold: 100,
+        recurrence_type: 'daily',
+        selected_days: [],
+        weekly_target: null,
+        interval_days: null,
+        start_date: todayIn(tz),
+        end_date: null,
+        reminder_time: null,
+        active: true,
+      });
+      existingNames.add(name.toLowerCase());
+      added++;
+    }
+    revalidatePath('/habits');
+    revalidatePath('/home');
+    return { template: template.name, added };
+  }, 60);
+}
+
 export async function setHabitStatus(id: string, status: 'active' | 'paused' | 'archived') {
   return guard(async ({ sb, userId, tz }) => {
     z.string().uuid().parse(id); z.enum(['active', 'paused', 'archived']).parse(status);
@@ -84,11 +133,35 @@ export async function setHabitStatus(id: string, status: 'active' | 'paused' | '
 }
 
 export async function deleteHabit(id: string) {
-  return guard(async ({ sb, userId }) => {
+  return guard(async ({ sb, userId, tz }) => {
     z.string().uuid().parse(id);
-    check(await sb.from('habits').delete().eq('id', id).eq('user_id', userId).select('id').single());
+    check(await sb.from('habits').update({ status: 'archived' }).eq('id', id).eq('user_id', userId).select('id').single());
+    const latest = check(await sb.from('habit_schedules').select('*').eq('habit_id', id).order('effective_from', { ascending: false }).limit(1).maybeSingle());
+    if (!latest) return null;
+    const { id: _i, created_at: _c, ...copy } = latest;
+    check(await sb.from('habit_schedules').upsert({ ...copy, effective_from: todayIn(tz), active: false }, { onConflict: 'habit_id,effective_from' }).select('id'));
     return null;
   }, 30);
+}
+
+export async function deleteHabits(ids: string[]) {
+  return guard(async ({ sb, userId, tz }) => {
+    const parsed = z.array(z.string().uuid()).min(1).max(500).parse(ids);
+    const { data: owned, error: ownedError } = await sb.from('habits').select('id').eq('user_id', userId).in('id', [...new Set(parsed)]);
+    if (ownedError) throw ownedError;
+    const ownedIds = (owned ?? []).map((row: { id: string }) => row.id);
+    if (ownedIds.length === 0) return { deleted: 0 };
+    check(await sb.from('habits').update({ status: 'archived' }).eq('user_id', userId).in('id', ownedIds).select('id'));
+    for (const habitId of ownedIds) {
+      const latest = check(await sb.from('habit_schedules').select('*').eq('habit_id', habitId).order('effective_from', { ascending: false }).limit(1).maybeSingle());
+      if (!latest) continue;
+      const { id: _i, created_at: _c, ...copy } = latest;
+      check(await sb.from('habit_schedules').upsert({ ...copy, effective_from: todayIn(tz), active: false }, { onConflict: 'habit_id,effective_from' }).select('id'));
+    }
+    revalidatePath('/habits');
+    revalidatePath('/home');
+    return { deleted: ownedIds.length };
+  }, 120);
 }
 
 /** Record, update or clear (value 0 / done=false) a completion. Returns the stored row, or null when cleared. */
@@ -492,6 +565,25 @@ export async function recordSunnahView(sunnahId: string) {
     check(await sb.from('user_sunnah_views').upsert({ user_id: userId, sunnah_id: sunnahId, viewed_at: new Date().toISOString() }, { onConflict: 'user_id,sunnah_id' }).select('sunnah_id').single());
     return null;
   }, 60);
+}
+
+export async function setSunnahCompletion(sunnahId: string, date: string, completed: boolean) {
+  return guard(async ({ sb, userId, tz }) => {
+    z.string().uuid().parse(sunnahId);
+    z.string().refine((v) => isValidYMD(v), 'Invalid date').parse(date);
+    if (date > todayIn(tz)) return fail('Future dates cannot be recorded.');
+    if (completed) {
+      check(await sb.from('user_sunnah_completions').upsert(
+        { user_id: userId, sunnah_id: sunnahId, local_date: date },
+        { onConflict: 'user_id,sunnah_id,local_date' },
+      ).select('sunnah_id').single());
+    } else {
+      check(await sb.from('user_sunnah_completions').delete()
+        .eq('user_id', userId).eq('sunnah_id', sunnahId).eq('local_date', date).select('sunnah_id'));
+    }
+    revalidatePath('/sunnah');
+    return null;
+  }, 120);
 }
 
 // Admin-only content editing (role is read from the database, never from the client; RLS also enforces it).

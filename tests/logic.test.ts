@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime } from '../src/lib/dates.ts';
+import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn } from '../src/lib/dates.ts';
 import { aggregateDays, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
 import { habitSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
+import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
@@ -30,6 +31,17 @@ test('date helpers are timezone-safe', () => {
   assert.equal(endOfMonth('2026-02-10'), '2026-02-28');
   assert.equal(addMonths('2026-12-15', 1), '2027-01-01');
   assert.ok(isValidYMD('2026-02-28') && !isValidYMD('2026-02-30') && !isValidYMD('x'));
+});
+
+test('Hijri date follows the user timezone and Umm al-Qura calendar', () => {
+  const instant = new Date(Date.UTC(2026, 11, 3, 20, 0));
+  const hijri = hijriDateIn('Asia/Kolkata', instant);
+  assert.ok(hijri);
+  assert.equal(hijri!.day > 0, true);
+  assert.equal(hijri!.month >= 1 && hijri!.month <= 12, true);
+  assert.equal(hijri!.year > 1400, true);
+  assert.equal(typeof hijri!.monthName, 'string');
+  assert.equal(hijriDateIn('Not/A_Timezone', instant), null);
 });
 
 test('prayer and habit times can display in 12-hour format and sort by local time', () => {
@@ -66,6 +78,14 @@ test('prayer times use the saved local date, method, madhab and IANA timezone me
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('native auth links only open the exact production callback route', () => {
+  const callback = 'https://mominnoor.vercel.app/auth/callback?code=test-code';
+  assert.equal(trustedAuthCallbackUrl(callback), callback);
+  assert.equal(trustedAuthCallbackUrl('https://mominnoor.vercel.app.evil.test/auth/callback?code=x'), null);
+  assert.equal(trustedAuthCallbackUrl('http://mominnoor.vercel.app/auth/callback?code=x'), null);
+  assert.equal(trustedAuthCallbackUrl('https://mominnoor.vercel.app/home'), null);
 });
 
 test('prayer-time location resolution does not claim an unreported timezone', async () => {

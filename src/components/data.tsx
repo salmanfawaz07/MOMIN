@@ -157,6 +157,11 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
   }, [reload]);
+  useEffect(() => {
+    const refresh = () => { void reload('all'); };
+    window.addEventListener('momin:app-resume', refresh);
+    return () => window.removeEventListener('momin:app-resume', refresh);
+  }, [reload]);
   useEffect(() => { document.documentElement.dataset.theme = profile.theme; try { localStorage.setItem('momin-theme', profile.theme); } catch { /* ignore */ } }, [profile.theme]);
 
   const today = useMemo(() => todayIn(profile.timezone, now), [profile.timezone, now]);

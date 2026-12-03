@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Bookmark, CheckCircle2, Compass, Search, Sparkles } from 'lucide-react';
 import { recordSunnahView, setSunnahBookmark } from '@/app/actions';
 import { useApp } from '@/components/data';
@@ -117,7 +118,7 @@ export default function SunnahPage() {
           {filtered.map(entry=><li key={entry.id} className="card flex min-w-0 flex-col p-5">
             <p className="eyebrow">{entry.category}</p><h3 className="serif mt-2 text-2xl">{entry.title}</h3><p className="mt-2 flex-1 text-sm leading-6 text-muted">{entry.short_description}</p>
             <p className="mt-3 text-xs text-muted">{entry.source_book} · {entry.reference}{entry.grading?` · ${entry.grading}`:''}</p>
-            <div className="mt-4 flex flex-wrap gap-2"><Button variant="primary" onClick={()=>openEntry(entry)}>Read more</Button><Button onClick={()=>toggleBookmark(entry)}><Bookmark className={`h-4 w-4 ${bookmarkIds.has(entry.id)?'fill-current':''}`}/>{bookmarkIds.has(entry.id)?'Bookmarked':'Bookmark'}</Button></div>
+            <div className="mt-4 flex flex-wrap gap-2"><Link href={`/sunnah/${entry.slug||entry.id}`} className="inline-flex h-10 items-center rounded-md bg-accent-strong px-4 text-sm font-medium text-accent-ink">Read more</Link><Button onClick={()=>toggleBookmark(entry)}><Bookmark className={`h-4 w-4 ${bookmarkIds.has(entry.id)?'fill-current':''}`}/>{bookmarkIds.has(entry.id)?'Bookmarked':'Bookmark'}</Button></div>
           </li>)}
         </ul>}
     </section>

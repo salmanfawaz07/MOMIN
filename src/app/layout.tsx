@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui';
 import { PwaRegister } from '@/components/pwa-register';
+import { NativeMobileRuntime } from '@/components/native-mobile-runtime';
 
 const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-serif', display: 'swap' });
 const sans = Manrope({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body><PwaRegister /><ToastProvider>{children}</ToastProvider></body>
+      <body><PwaRegister /><NativeMobileRuntime /><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }

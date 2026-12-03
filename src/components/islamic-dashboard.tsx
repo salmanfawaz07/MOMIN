@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
-import { saveHabit, savePrayerPreferences } from '@/app/actions';
+import { importHabitTemplate } from '@/app/actions';
 import { createClient } from '@/lib/supabase/client';
 import type { Hadith, QuranVerse } from '@/lib/types';
 import { formatTime, minutesNowIn } from '@/lib/dates.ts';
@@ -21,6 +21,8 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
   const [ayahError,setAyahError]=useState<string|null>(null);
   const [templates,setTemplates]=useState<HabitTemplate[]>([]);
   const [templateOpen,setTemplateOpen]=useState(false);
+  const [selectedTemplate,setSelectedTemplate]=useState<string|null>(null);
+  const [selectedHabits,setSelectedHabits]=useState<string[]>([]);
 
   const loadHadith=async(random=false)=>{
     const sb=createClient();
@@ -89,35 +91,20 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
   },[next,now,prayerTimezone]);
 
   const importTemplate=async(template:HabitTemplate)=>{
-    const isSalahTemplate=template.key==='five-daily-salah';
-    if(isSalahTemplate&&(!prayerPreferences||prayerPreferences.latitude==null||prayerPreferences.longitude==null)){
-      toast('error','Save a prayer location before selecting this template.');
+    if(!profile.onboarded){
+      toast('error','Complete your profile and save a location before selecting habits.');
       return;
     }
-    const existingPrayerKeys=new Set<string>();
-    if(isSalahTemplate){
-      const {data,error}=await createClient().from('habits').select('prayer_key').not('prayer_key','is',null);
-      if(error){toast('error','Could not check your existing Salah habits.');return;}
-      for(const row of data??[])if(row.prayer_key)existingPrayerKeys.add(row.prayer_key);
+    if(!prayerPreferences||prayerPreferences.latitude==null||prayerPreferences.longitude==null){
+      toast('error','Save a prayer location before selecting habit templates.');
+      return;
     }
-    for(const h of template.habits??[]){
-      if(h.prayer_key&&existingPrayerKeys.has(h.prayer_key))continue;
-      const r=await saveHabit({
-        name:h.name,description:h.description??'',category_id:null,new_category:h.category??'',icon:h.icon??null,prayer_key:h.prayer_key??null,
-        habit_type:h.type,
-        target_value:h.type==='checkbox'?null:h.target??null,unit:h.type==='checkbox'?null:h.unit??(h.type==='duration'?'min':null),
-        increment:1,threshold:100,recurrence_type:'daily',selected_days:[],weekly_target:null,
-        interval_days:null,start_date:today,end_date:null,reminder_time:null,active:true,
-      });
-      if(!r.ok){toast('error',r.error);return;}
-      if(h.prayer_key)existingPrayerKeys.add(h.prayer_key);
-    }
-    if(isSalahTemplate&&template.habits.some(h=>h.reminder_enabled)){
-      const reminders=await savePrayerPreferences({...prayerPreferences,prayer_notifications:true});
-      if(!reminders.ok){toast('error',reminders.error);return;}
-      window.dispatchEvent(new Event('momin:prayer-preferences-updated'));
-    }
-    await reload('habits');setTemplateOpen(false);toast('ok',`${template.name} imported`);
+    const r=await importHabitTemplate(template.id, selectedTemplate===template.id && selectedHabits.length ? selectedHabits : undefined);
+    if(!r.ok){toast('error',r.error);return;}
+    await reload('habits');
+    setTemplateOpen(false);
+    setSelectedTemplate(null);
+    toast('ok',r.data.added ? `${template.name}: ${r.data.added} habit${r.data.added===1?'':'s'} added` : `${template.name} habits are already in your account`);
   };
 
   return <div className="grid gap-6 lg:grid-cols-3">
@@ -139,15 +126,20 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
     </section>
     {showTemplates&&<section className="card p-5 lg:col-span-3">
       <div className="flex items-end justify-between gap-3"><div><p className="eyebrow">Build Your First Routine</p><h2 className="serif mt-2 text-2xl">Start with a proven template</h2></div><Button onClick={()=>setTemplateOpen(v=>!v)}>{templateOpen?'Close':'Browse templates'}</Button></div>
-      {templateOpen&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {templateOpen&&(!profile.onboarded||!prayerPreferences||prayerPreferences.latitude==null||prayerPreferences.longitude==null)&&<div className="mt-4 rounded-md border border-line/10 p-4">
+        <p className="text-sm text-muted">Complete your profile and save a prayer location before choosing habit templates.</p>
+        <Link className="mt-3 inline-block text-sm text-accent-strong underline underline-offset-4" href={!profile.onboarded?'/onboarding':'/settings/prayer'}>{!profile.onboarded?'Complete profile':'Save prayer location'}</Link>
+      </div>}
+      {templateOpen&&(profile.onboarded&&prayerPreferences?.latitude!=null&&prayerPreferences?.longitude!=null)&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
         {templates.map(t=><article key={t.id} className="rounded-md border border-line/10 p-4">
           <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{t.name}</h3><p className="mt-1 text-xs text-muted">{t.description}</p></div><span className="shrink-0 rounded-full bg-line/5 px-2 py-1 text-xs text-muted">{t.habits.length} habits</span></div>
-          <ul className="mt-3 space-y-1.5 border-t border-line/10 pt-3">
-            {t.habits.map((habit,index)=><li key={`${t.id}:${index}`} className="flex items-start justify-between gap-3 text-sm">
-              <span>{habit.name}</span>
+          <Button size="sm" className="mt-3" onClick={()=>{setSelectedTemplate(t.id);setSelectedHabits(t.habits.filter(h=>!h.prayer_key&&!/^(pray|prayer)\b/i.test(h.name)&&!/salah/i.test(h.name)).map(h=>h.name));}}>{selectedTemplate===t.id?'Previewed':'Preview habits'}</Button>
+          {selectedTemplate===t.id&&<ul className="mt-3 space-y-1.5 border-t border-line/10 pt-3">
+            {t.habits.filter(h=>!h.prayer_key&&!/^(pray|prayer)\b/i.test(h.name)&&!/salah/i.test(h.name)).map((habit,index)=><li key={`${t.id}:${index}`} className="flex items-start justify-between gap-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={selectedHabits.includes(habit.name)} onChange={(event)=>setSelectedHabits(rows=>event.target.checked?[...rows,habit.name]:rows.filter(name=>name!==habit.name))}/><span>{habit.name}</span></label>
               <span className="shrink-0 text-xs capitalize text-muted">{habit.prayer_key?`${habit.prayer_key} time`:habit.type==='checkbox'?'Daily':`${habit.target??''} ${habit.unit??(habit.type==='duration'?'min':'')}`}</span>
             </li>)}
-          </ul>
+          </ul>}
           <Button className="mt-4 w-full" onClick={()=>importTemplate(t)}>Use this template</Button>
         </article>)}
       </div>}

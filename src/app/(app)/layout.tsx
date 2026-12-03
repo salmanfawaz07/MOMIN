@@ -20,5 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Never redirect to /login here: the middleware sends signed-in users back, which caused a login loop.
   if (!profile) return <SetupProblem detail={error?.message} />;
   if (!profile.onboarded) redirect('/onboarding');
+  const { data: prayer } = await sb.from('prayer_preferences').select('latitude,longitude').eq('user_id', user.id).maybeSingle();
+  if (prayer?.latitude == null || prayer?.longitude == null) redirect('/onboarding?repair=1');
   return <AppDataProvider initialProfile={{ ...profile, account_created_at: user.created_at } as Profile}><Shell>{children}</Shell></AppDataProvider>;
 }

@@ -63,6 +63,7 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
 }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .safe-t { padding-top: env(safe-area-inset-top); }
+.keyboard-open nav[aria-label='Main'] { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .recharts-tooltip-wrapper { outline: none; }
 @media (prefers-reduced-motion: reduce) {

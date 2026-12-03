@@ -1,7 +1,7 @@
 'use client';
 import { Archive, MoreHorizontal, Pause, Pencil, Play, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { deleteHabit, setHabitStatus } from '@/app/actions';
+import { deleteHabit, deleteHabits, setHabitStatus } from '@/app/actions';
 import { useApp } from '@/components/data';
 import { HabitFormDialog } from '@/components/habit-form';
 import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Popover, Segmented, Select, Skeleton, useToast } from '@/components/ui';
@@ -34,6 +34,9 @@ export default function HabitsPage() {
   const [del, setDel] = useState<Habit | null>(null);
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<'habits'|'goals'>('habits');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkConfirm, setBulkConfirm] = useState(false);
 
   const list = useMemo(() => habits
     .filter((h) => h.status === status && (!cat || (cat === '__none' ? !h.category_id : h.category_id === cat)) && (!q.trim() || (h.name + ' ' + h.description).toLowerCase().includes(q.trim().toLowerCase())))
@@ -54,9 +57,27 @@ export default function HabitsPage() {
     if (!del) return; setBusy(true);
     const r = await deleteHabit(del.id); setBusy(false);
     if (!r.ok) { toast('error', r.error); return; }
-    setDel(null); await reload('all'); toast('ok', 'Habit deleted');
+    setDel(null); await reload('all'); toast('ok', 'Habit removed and history preserved');
   };
   const open = (id: string | null) => { setEditing(id); setFormOpen(true); };
+  const toggleSelected = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  const exitSelection = () => { setSelectionMode(false); setSelected(new Set()); setBulkConfirm(false); };
+  const confirmBulkDelete = async () => {
+    if (selected.size === 0) return;
+    setBusy(true);
+    const result = await deleteHabits([...selected]);
+    setBusy(false);
+    if (!result.ok) { toast('error', result.error); return; }
+    const count = result.data.deleted;
+    exitSelection();
+    await reload('all');
+    toast('ok', `${count} habit${count === 1 ? '' : 's'} removed; completion history preserved`);
+  };
 
   if (error) return <ErrorState message={error} onRetry={() => reload('all')} />;
   return (
@@ -65,6 +86,17 @@ export default function HabitsPage() {
         <h1 className="serif text-4xl sm:text-5xl">Habits</h1>
         <Button variant="primary" onClick={() => open(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
       </div>
+      {section === 'habits' && <div className="flex flex-wrap items-center gap-2">
+        {!selectionMode
+          ? <Button size="sm" onClick={() => setSelectionMode(true)}><Trash2 className="h-4 w-4"/>Select habits</Button>
+          : <>
+            <Button size="sm" onClick={() => setSelected(new Set(list.map((habit) => habit.id)))}>Select All</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselect All</Button>
+            <span className="mx-1 text-sm text-muted">{selected.size} selected</span>
+            <Button size="sm" variant="danger" disabled={selected.size === 0} onClick={() => setBulkConfirm(true)}><Trash2 className="h-4 w-4"/>Delete Selected</Button>
+            <Button size="sm" variant="ghost" onClick={exitSelection}>Cancel</Button>
+          </>}
+      </div>}
       <Segmented label="Habits section" value={section} onChange={setSection} options={[{ value:'habits', label:'My Habits' }, { value:'goals', label:'My Goals' }]} />
       {section === 'goals' ? <Goals /> : <>
       <div className="flex flex-wrap items-center gap-3">
@@ -86,6 +118,10 @@ export default function HabitsPage() {
               const prayerTime = prayerTimeFor(prayerTimes, h.prayer_key);
               return (
                 <li key={h.id} className={cn('card min-w-0 flex flex-col gap-4 p-5', h.status !== 'active' && 'opacity-80')}>
+                  {selectionMode && <label className="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" checked={selected.has(h.id)} onChange={() => toggleSelected(h.id)} className="h-4 w-4 accent-[rgb(var(--accent-strong))]" />
+                    Select {h.name}
+                  </label>}
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line/10 bg-line/5 text-accent-strong"><HabitIcon name={h.icon} className="h-4 w-4" /></span>
                     <div className="min-w-0 flex-1">
@@ -119,7 +155,9 @@ export default function HabitsPage() {
       <HabitFormDialog habitId={editing} open={formOpen} onClose={() => setFormOpen(false)} />
       </>}
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={confirmDelete} loading={busy} danger title="Delete habit" confirmLabel="Delete"
-        message={<>Delete <span className="text-fg">{del?.name}</span> and all of its completion records? This cannot be undone. Archive it instead to keep its history.</>} />
+        message={<>Remove <span className="text-fg">{del?.name}</span>? Its completion history and prayer records will be preserved, and the habit will be moved to Archived.</>} />
+      <ConfirmDialog open={bulkConfirm} onClose={() => setBulkConfirm(false)} onConfirm={confirmBulkDelete} loading={busy} danger title={`Delete ${selected.size} selected habit${selected.size === 1 ? '' : 's'}`} confirmLabel="Delete Selected"
+        message={<>This will remove {selected.size} selected habit{selected.size === 1 ? '' : 's'} from your active lists. Completion history and unrelated habits will be preserved.</>} />
     </div>
   );
 }

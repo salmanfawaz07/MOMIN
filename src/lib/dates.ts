@@ -47,6 +47,30 @@ export function todayIn(tz: string, now: Date = new Date()): YMD {
   const o = parts(tz, now);
   return `${o.year}-${o.month}-${o.day}`;
 }
+export type HijriDate = { day: number; month: number; monthName: string; year: number };
+export function hijriDateIn(tz: string, now: Date = new Date()): HijriDate | null {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      timeZone: tz,
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    });
+    const monthNameFormatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      timeZone: tz,
+      month: 'long',
+    });
+    const values: Record<string, string> = {};
+    for (const part of formatter.formatToParts(now)) values[part.type] = part.value;
+    const day = Number(values.day);
+    const month = Number(values.month);
+    const year = Number(values.year);
+    if (!Number.isInteger(day) || !Number.isInteger(month) || !Number.isInteger(year)) return null;
+    return { day, month, monthName: monthNameFormatter.format(now), year };
+  } catch {
+    return null;
+  }
+}
 /** Minutes since local midnight in the given timezone. */
 export function minutesNowIn(tz: string, now: Date = new Date()): number {
   const o = parts(tz, now);
