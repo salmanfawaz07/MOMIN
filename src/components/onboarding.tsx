@@ -55,7 +55,7 @@ export function Onboarding({ initialName, initialStep = 0 }: { initialName: stri
           <div className="min-h-[150px] space-y-4">
             {step === 0 && <Field label="Display name">{(id, a) => <Input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="name" data-autofocus {...a} />}</Field>}
             {step === 1 && <Field label="Timezone" hint="Used to decide what “today” means for your habits.">{(id) => <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)}>{zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</Select>}</Field>}
-            {step === 2 && <><p className="text-sm text-muted">Choose a place name or use your current location so MOMIN can show local prayer times. You can change this later in Profile.</p><PrayerLocationEditor onSaved={() => setHasPrayerLocation(true)} /></>}
+            {step === 2 && <><p className="text-sm text-muted">Search for and select your city or place so MOMIN can show local prayer times. You can change this later in Profile.</p><PrayerLocationEditor onSaved={() => setHasPrayerLocation(true)} /></>}
             {step === 3 && <Segmented label="Week starts on" value={weekStart} onChange={setWeekStart} options={[{ value: 1, label: 'Monday' }, { value: 0, label: 'Sunday' }, { value: 6, label: 'Saturday' }]} />}
             {step === 4 && (
               <>
