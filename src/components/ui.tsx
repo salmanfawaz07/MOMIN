@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 /* Button ------------------------------------------------------------------ */
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; size?: 'sm' | 'md'; loading?: boolean };
 export function Button({ variant = 'secondary', size = 'md', loading, className, children, disabled, type = 'button', ...p }: BtnProps) {
-  const v = { primary: 'bg-accent text-accent-ink shadow-soft hover:opacity-90', secondary: 'border border-line/15 bg-surface/35 backdrop-blur-md hover:bg-line/8', ghost: 'text-muted hover:bg-line/5 hover:text-fg', danger: 'border border-danger/40 bg-danger/5 text-danger hover:bg-danger/10' }[variant];
+  const v = { primary: 'bg-accent text-accent-ink shadow-[0_12px_28px_rgb(155_120_67_/_.18)] hover:-translate-y-px hover:brightness-110', secondary: 'border border-line/15 bg-surface/55 backdrop-blur-md hover:border-accent/30 hover:bg-elevated/70', ghost: 'text-muted hover:bg-line/5 hover:text-fg', danger: 'border border-danger/40 bg-danger/5 text-danger hover:bg-danger/10' }[variant];
   return (
     <button type={type} disabled={disabled || loading} className={cn('inline-flex items-center justify-center gap-2 rounded-md font-medium transition disabled:cursor-not-allowed disabled:opacity-50', size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm', v, className)} {...p}>
       {loading && <Loader2 className="h-4 w-4 animate-[spin_1s_linear_infinite]" aria-hidden />}

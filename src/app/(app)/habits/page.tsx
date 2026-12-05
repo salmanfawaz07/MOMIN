@@ -83,7 +83,7 @@ export default function HabitsPage() {
   return (
     <div className="animate-rise min-w-0 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="serif text-4xl sm:text-5xl">Habits</h1>
+        <div><p className="eyebrow">Daily practice</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Habits</h1></div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {!selectionMode
             ? <>

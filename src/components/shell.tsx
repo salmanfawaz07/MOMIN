@@ -114,7 +114,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-[100dvh]">
       <ReminderNotifier />
       <header className="safe-t sticky top-0 z-30 px-3 pt-2 sm:px-5">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 bg-surface/75 px-3 shadow-soft backdrop-blur-xl sm:gap-6 sm:px-6 md:h-16">
+        <div className="premium-shell mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/12 px-3 shadow-[0_18px_50px_rgb(0_0_0_/_.12)] backdrop-blur-2xl sm:gap-6 sm:px-6 md:h-16">
           <Wordmark href="/home" className="text-lg" />
           <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
             {NAV.map(({ href, label }) => (

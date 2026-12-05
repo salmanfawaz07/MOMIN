@@ -70,11 +70,11 @@ export default function HomePage() {
     <div className="animate-rise space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">{longDate(today)}</p>
+          <p className="eyebrow">Welcome back · {longDate(today)}</p>
           {hijri && <p className="mt-1 text-sm font-medium text-accent-strong" aria-label={`Islamic date ${hijri.day} ${hijri.monthName} ${hijri.year} AH`}>
             {hijri.day} {hijri.monthName} {hijri.year} AH
           </p>}
-          <h1 className="serif mt-1.5 text-4xl sm:text-5xl">{profile.display_name}</h1>
+          <h1 className="serif mt-1.5 text-4xl sm:text-5xl"><span className="text-muted/60">Good to see you,</span> {profile.display_name}</h1>
         </div>
         <Button variant="primary" onClick={() => openForm(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
       </div>

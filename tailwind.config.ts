@@ -6,6 +6,7 @@ const config: Config = {
     extend: {
       colors: {
         bg: c('bg'), surface: c('surface'), elevated: c('elevated'), fg: c('fg'), muted: c('muted'),
+        forest: c('forest'), ivory: c('ivory'), sage: c('sage'),
         accent: c('accent'), 'accent-ink': c('accent-ink'), 'accent-strong': c('accent-strong'),
         sky: c('sky'), 'sky-strong': c('sky-strong'), violet: c('violet'), 'violet-strong': c('violet-strong'),
         amber: c('amber'), 'amber-strong': c('amber-strong'), line: c('line'), danger: c('danger'), ok: c('ok'),

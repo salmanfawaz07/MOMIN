@@ -64,7 +64,7 @@ export default function InsightsPage() {
   return (
     <div className="animate-rise space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="serif text-4xl sm:text-5xl">Insights</h1>
+        <div><p className="eyebrow">Personal progress</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Insights</h1></div>
         <Segmented label="Date range" value={range} onChange={setRange} options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'custom', label: 'Custom' }]} />
       </div>
       {range === 'custom' && (

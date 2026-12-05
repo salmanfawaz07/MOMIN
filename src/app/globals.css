@@ -2,53 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens (RGB channels so Tailwind alpha modifiers work). Dark is the default. */
+/* MOMIN brand tokens (RGB channels keep Tailwind alpha modifiers working). */
 :root, [data-theme='dark'] {
-  --bg: 9 10 12;
-  --surface: 22 23 27;
-  --elevated: 30 31 35;
-  --fg: 242 243 245;
-  --muted: 158 161 168;
-  --accent: 16 185 129;
-  --accent-ink: 3 20 14;
-  /* Strong variants keep text and data marks legible on white surfaces. */
-  --accent-strong: 16 185 129;
-  --sky: 56 189 248;
-  --sky-strong: 56 189 248;
-  --violet: 167 139 250;
-  --violet-strong: 167 139 250;
-  --amber: 245 158 11;
-  --amber-strong: 245 158 11;
-  --line: 255 255 255;
+  --bg: 16 43 35;
+  --surface: 24 49 40;
+  --elevated: 39 61 51;
+  --fg: 231 224 210;
+  --muted: 180 188 178;
+  --accent: 155 120 67;
+  --accent-ink: 16 43 35;
+  --accent-strong: 155 120 67;
+  --sage: 83 104 88;
+  --ivory: 231 224 210;
+  --forest: 16 43 35;
+  --sky: 83 104 88;
+  --sky-strong: 83 104 88;
+  --violet: 155 120 67;
+  --violet-strong: 155 120 67;
+  --amber: 155 120 67;
+  --amber-strong: 155 120 67;
+  --line: 231 224 210;
   --danger: 248 113 113;
-  --ok: 16 185 129;
+  --ok: 83 104 88;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --bg: 255 255 255;
-  --surface: 255 255 255;
-  --elevated: 248 249 251;
-  --fg: 20 21 24;
-  --muted: 99 102 109;
-  --accent: 16 185 129;
-  --accent-ink: 3 20 14;
-  --accent-strong: 4 120 87;
-  --sky: 56 189 248;
-  --sky-strong: 3 105 161;
-  --violet: 167 139 250;
-  --violet-strong: 109 40 217;
-  --amber: 245 158 11;
-  --amber-strong: 180 83 9;
-  --line: 25 27 31;
+  --bg: 231 224 210;
+  --surface: 239 234 222;
+  --elevated: 248 244 235;
+  --fg: 16 43 35;
+  --muted: 83 104 88;
+  --accent: 155 120 67;
+  --accent-ink: 255 253 248;
+  --accent-strong: 155 120 67;
+  --sage: 83 104 88;
+  --ivory: 231 224 210;
+  --forest: 16 43 35;
+  --sky: 83 104 88;
+  --sky-strong: 83 104 88;
+  --violet: 155 120 67;
+  --violet-strong: 155 120 67;
+  --amber: 155 120 67;
+  --amber-strong: 155 120 67;
+  --line: 16 43 35;
   --danger: 185 28 28;
-  --ok: 4 120 87;
+  --ok: 83 104 88;
   color-scheme: light;
 }
 html { background: rgb(var(--bg)); }
 body {
   @apply font-sans text-fg antialiased;
   background-color: rgb(var(--bg));
-  background-image: radial-gradient(ellipse at 88% -8%, rgb(var(--line) / 0.045), transparent 42%), radial-gradient(ellipse at -8% 32%, rgb(var(--line) / 0.025), transparent 38%);
+  background-image: radial-gradient(ellipse at 88% -8%, rgb(var(--accent) / 0.08), transparent 38%), radial-gradient(ellipse at -8% 32%, rgb(var(--sage) / 0.12), transparent 42%);
   background-attachment: fixed;
   font-feature-settings: 'ss01', 'cv11';
 }
@@ -56,10 +61,13 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
 ::selection { background: rgb(var(--accent) / 0.24); }
 :focus-visible { outline: 2px solid rgb(var(--accent-strong) / 0.8); outline-offset: 2px; border-radius: 4px; }
 @layer components {
-  .card { @apply rounded-xl border border-line/10 bg-surface/75 shadow-soft backdrop-blur-xl; }
+  .card { @apply rounded-2xl border border-line/10 bg-surface/75 shadow-soft backdrop-blur-xl; }
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-muted; }
   .hairline { @apply border-line/10; }
   .scroll-x { overflow-x: auto; scrollbar-width: thin; }
+  .premium-shell { background: linear-gradient(145deg, rgb(var(--surface) / 0.92), rgb(var(--elevated) / 0.72)); }
+  .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+  .reveal-ready.is-visible { opacity: 1; transform: none; }
 }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .safe-t { padding-top: env(safe-area-inset-top); }

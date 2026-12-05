@@ -8,8 +8,18 @@ import { NativeMobileRuntime } from '@/components/native-mobile-runtime';
 const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-serif', display: 'swap' });
 const sans = Manrope({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
-export const metadata: Metadata = { title: { default: 'MOMIN', template: '%s · MOMIN' }, manifest: '/manifest.json', icons: { icon: '/icon.svg' } };
-export const viewport: Viewport = { themeColor: '#201B19', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const metadata: Metadata = {
+  title: { default: 'MOMIN — Become better. Live with purpose.', template: '%s · MOMIN' },
+  description: 'Faith with sincerity. Build meaningful habits, explore authentic Islamic knowledge and grow with purpose.',
+  manifest: '/manifest.json',
+  icons: { icon: '/icon.svg' },
+  openGraph: {
+    title: 'MOMIN — Become better. Live with purpose.',
+    description: 'Faith with sincerity. Growth through action. A life of purpose.',
+    type: 'website',
+  },
+};
+export const viewport: Viewport = { themeColor: '#102B23', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 const themeScript = `try{var t=localStorage.getItem('momin-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){}`;
 

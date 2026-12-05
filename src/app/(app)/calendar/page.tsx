@@ -52,7 +52,7 @@ export default function CalendarPage() {
   return (
     <div className="animate-rise space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="serif text-4xl sm:text-5xl">Calendar</h1>
+        <div><p className="eyebrow">Consistency</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Calendar</h1></div>
         <div className="flex items-center gap-1">
           <Button size="sm" onClick={() => { setMonth(startOfMonth(today)); setSelected(today); }}>Today</Button>
           <button onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month" className="rounded-md p-2 hover:bg-line/5"><ChevronLeft className="h-5 w-5" /></button>
