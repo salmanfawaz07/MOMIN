@@ -113,7 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={cn('authenticated-shell', path === '/home' && 'home-page-shell')}>
       <ReminderNotifier />
-      <header className="safe-t sticky top-0 z-30 px-3 pt-2 sm:px-5">
+      <header className="safe-t sticky top-0 z-30 px-3 pt-4 sm:px-5">
         <div className="premium-shell mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 px-3 shadow-[0_14px_35px_rgb(0_0_0_/_.2)] sm:gap-6 sm:px-6 md:h-16">
           <Wordmark href="/home" className="text-lg" />
           <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
