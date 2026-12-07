@@ -39,7 +39,7 @@ export default function InsightsPage() {
   const wk = summarize(eachDay(startOfWeek(today, profile.week_start), today).map(zero));
   const mo = summarize(eachDay(startOfMonth(today), today).map(zero));
 
-  const daily = useMemo(() => days.filter((d) => d.scheduled > 0).map((d) => ({ date: d.date, label: shortDay(d.date), completed: d.completed, partial: d.partial, missed: d.missed, rate: rateOf(d) })), [days]);
+  const daily = useMemo(() => days.filter((d) => d.scheduled > 0 && d.completed + d.partial + d.missed > 0).map((d) => ({ date: d.date, label: shortDay(d.date), completed: d.completed, partial: d.partial, missed: d.missed, rate: rateOf(d) })), [days]);
   const weekly = useMemo(() => bucketDays(days, 'week', profile.week_start).filter((b) => b.rate !== null).map((b) => ({ label: shortDay(b.start), rate: Math.round(b.rate! * 100), n: b.completed + b.partial + b.missed })), [days, profile.week_start]);
   const monthly = useMemo(() => { const m0 = addMonths(today, -11); return bucketDays(eachDay(m0, today).map(zero), 'month', profile.week_start).filter((b) => b.rate !== null).map((b) => ({ label: shortMonth(b.start), rate: Math.round(b.rate! * 100) })); }, [today, byDate, profile.week_start]); // eslint-disable-line react-hooks/exhaustive-deps
   const stats = useMemo(() => habitStats(habits, history.byHabit, from, to), [habits, history, from, to]);
@@ -64,7 +64,7 @@ export default function InsightsPage() {
   return (
     <div className="animate-rise space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="eyebrow">Personal progress</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Insights</h1></div>
+        <div><p className="eyebrow">Personal progress</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Insights</h1><p className="mt-2 text-sm text-muted">Calculated from your saved habit schedules and completion history. Insights never add sample activity.</p></div>
         <Segmented label="Date range" value={range} onChange={setRange} options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'custom', label: 'Custom' }]} />
       </div>
       {range === 'custom' && (
@@ -75,16 +75,16 @@ export default function InsightsPage() {
         </div>
       )}
 
-      {loading ? <div className="grid gap-4 md:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24" />)}<Skeleton className="h-64 md:col-span-5" /></div> : habits.length === 0 ? <EmptyState title="No data yet" /> : (
+      {loading ? <div className="grid gap-4 md:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24" />)}<Skeleton className="h-64 md:col-span-5" /></div> : habits.length === 0 ? <EmptyState title="No habits to analyze">Create a habit and record progress to see personal insights here.</EmptyState> : (
         <>
           <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {[['Completion rate', pct(summary.rate), `${fmtDate(from)} – ${fmtDate(to)}`], ['Current streak', `${overall.current}`, overall.current === 1 ? 'day' : 'days'], ['Longest streak', `${overall.longest}`, overall.longest === 1 ? 'day' : 'days'], ['This week', pct(wk.rate), `${wk.completed} of ${wk.resolved}`], ['This month', pct(mo.rate), `${mo.completed} of ${mo.resolved}`]].map(([k, v, s]) => (
+            {[['Completion rate', pct(summary.rate), `${fmtDate(from)} – ${fmtDate(to)}`], ['Current streak', `${overall.current}`, `${overall.current === 1 ? 'day' : 'days'} · up to 5 years`], ['Longest streak', `${overall.longest}`, `${overall.longest === 1 ? 'day' : 'days'} · up to 5 years`], ['This week', pct(wk.rate), `${wk.completed} of ${wk.resolved}`], ['This month', pct(mo.rate), `${mo.completed} of ${mo.resolved}`]].map(([k, v, s]) => (
               <div key={k} className="card p-4"><dt className="eyebrow">{k}</dt><dd className={cn('serif mt-2 text-4xl tabular-nums', k === 'Current streak' ? 'text-accent-strong' : k === 'Longest streak' ? 'text-violet-strong' : '')}>{v}</dd><p className="mt-1 truncate text-xs text-muted">{s}</p></div>
             ))}
           </dl>
           {!hasData ? <EmptyState title="No completed or missed habits in this range" /> : (
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card title="Daily completion" className="lg:col-span-2" note="Counts only habits scheduled for each day. Days with nothing scheduled are not shown.">
+              <Card title="Daily completion" className="lg:col-span-2" note="Shows scheduled days with at least one resolved habit. Open habits and days with nothing scheduled are excluded.">
                 <div className="h-60" role="img" aria-label="Daily completion chart"><ResponsiveContainer><BarChart data={daily} margin={{ left: -20, right: 4 }}><CartesianGrid vertical={false} stroke={p.grid} /><XAxis dataKey="label" {...axis} minTickGap={18} /><YAxis allowDecimals={false} {...axis} /><Tooltip {...tip} formatter={(v: number, n: string) => [v, n]} labelFormatter={(_, pl) => { const d = pl?.[0]?.payload; return d ? `${fmtDate(d.date)} · ${pct(d.rate)}` : ''; }} /><Legend wrapperStyle={{ fontSize: 12, color: p.tick }} /><Bar dataKey="completed" name="Completed" stackId="a" fill={p.accent} /><Bar dataKey="partial" name="Partial" stackId="a" fill={p.partial} /><Bar dataKey="missed" name="Missed" stackId="a" fill={p.missed} radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer></div>
               </Card>
               <Card title="Weekly completion"><div className="h-56" role="img" aria-label="Weekly completion chart"><ResponsiveContainer><LineChart data={weekly} margin={{ left: -20, right: 12 }}><CartesianGrid vertical={false} stroke={p.grid} /><XAxis dataKey="label" {...axis} /><YAxis domain={[0, 100]} unit="%" {...axis} /><Tooltip {...tip} formatter={(v: number) => [`${v}%`, 'Completion']} /><Line type="monotone" dataKey="rate" stroke={p.info} strokeWidth={2} dot={{ r: 3, fill: p.info }} /></LineChart></ResponsiveContainer></div></Card>
@@ -100,17 +100,32 @@ export default function InsightsPage() {
               <Card title="Needs attention">{attention.length === 0 ? <p className="text-sm text-muted">No habits need attention in this range.</p> : <ul className="divide-y divide-line/10">{attention.map((s) => <li key={s.habitId} className="flex justify-between py-2 text-sm"><span className="truncate pr-3">{nameOf(s.habitId)}</span><span className="shrink-0 tabular-nums text-amber-strong">{pct(s.rate)}{s.recentMisses >= 3 ? ` · ${s.recentMisses} missed in a row` : ''}</span></li>)}</ul>}</Card>
             </div>
           )}
-          <Card title="Activity" note="Each square is a day. Stronger shading means a higher share of scheduled habits completed. Empty outline: nothing scheduled.">
+          <Card title="Activity" note="Each square is a day. Stronger shading means a higher completion share among resolved habits. Open habits have a neutral shade; an empty outline means nothing was scheduled.">
             <div className="scroll-x pb-2">
               <svg role="img" aria-label="Activity heatmap for the past year" width={53 * 15 + 28} height={7 * 15 + 22}>
                 {heat.map((col, w) => { const first = col.find((d) => d.slice(8) <= '07'); return first && first.slice(8) <= '07' && (w === 0 || col[0].slice(5, 7) !== heat[w - 1][0].slice(5, 7)) ? <text key={w} x={28 + w * 15} y={10} fontSize="10" style={{ fill: 'rgb(var(--muted))' }}>{shortMonth(first)}</text> : null; })}
                 {[1, 3, 5].map((i) => { const d = heat[0][i]; return <text key={i} x={0} y={22 + i * 15 + 10} fontSize="10" style={{ fill: 'rgb(var(--muted))' }}>{WEEKDAY_SHORT[dow(d)].slice(0, 3)}</text>; })}
                 {heat.map((col, w) => col.map((date, d) => {
                   if (date > today) return null;
-                  const a = byDate.get(date); const lv = heatLevel(a);
-                  const fill = lv < 0 ? 'transparent' : lv === 0 ? 'rgb(var(--line) / 0.16)' : `rgb(var(--accent-strong) / ${[0, 0.28, 0.5, 0.75, 1][lv]})`;
+                  const a = byDate.get(date);
+                  const scheduled = a?.scheduled ?? 0;
+                  const resolved = (a?.completed ?? 0) + (a?.partial ?? 0) + (a?.missed ?? 0);
+                  const pending = a?.pending ?? 0;
+                  const lv = heatLevel(a);
+                  const fill = scheduled === 0
+                    ? 'transparent'
+                    : resolved === 0
+                      ? 'rgb(var(--line) / 0.08)'
+                      : lv === 0
+                        ? 'rgb(var(--line) / 0.16)'
+                        : `rgb(var(--accent-strong) / ${[0, 0.28, 0.5, 0.75, 1][lv]})`;
                   const r = a ? rateOf(a) : null;
-                  return <rect key={date} x={28 + w * 15} y={18 + d * 15} width={12} height={12} rx={2} style={{ fill, stroke: lv < 0 ? 'rgb(var(--line) / 0.12)' : 'none' }}><title>{`${fmtDate(date)}: ${r == null ? 'nothing scheduled' : `${Math.round(r * 100)}% completed`}`}</title></rect>;
+                  const label = scheduled === 0
+                    ? 'nothing scheduled'
+                    : resolved === 0
+                      ? `${pending} scheduled, none resolved yet`
+                      : `${Math.round((r ?? 0) * 100)}% completed of ${resolved} resolved${pending ? `, ${pending} still open` : ''}`;
+                  return <rect key={date} x={28 + w * 15} y={18 + d * 15} width={12} height={12} rx={2} style={{ fill, stroke: scheduled === 0 ? 'rgb(var(--line) / 0.12)' : 'none' }}><title>{`${fmtDate(date)}: ${label}`}</title></rect>;
                 }))}
               </svg>
             </div>
