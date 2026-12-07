@@ -10,8 +10,8 @@ import { cn, pct } from '@/lib/utils';
 const PAL = {
   accent: 'rgb(var(--accent-strong))',
   info: 'rgb(var(--sky-strong))',
-  partial: 'rgb(var(--amber-strong))',
-  missed: 'rgb(var(--muted))',
+  partial: 'rgb(var(--amber))',
+  missed: 'rgb(var(--danger))',
   grid: 'rgb(var(--line) / 0.08)',
   tick: 'rgb(var(--muted))',
   bg: 'rgb(var(--elevated))',
@@ -84,7 +84,7 @@ export default function InsightsPage() {
           </dl>
           {!hasData ? <EmptyState title="No completed or missed habits in this range" /> : (
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card title="Daily completion" className="lg:col-span-2" note="Shows scheduled days with at least one resolved habit. Open habits and days with nothing scheduled are excluded.">
+              <Card title="Daily completion" className="lg:col-span-2" note="Counts scheduled habits by outcome. Past scheduled habits without a saved completion count as missed; open habits and days with nothing scheduled are excluded.">
                 <div className="h-60" role="img" aria-label="Daily completion chart"><ResponsiveContainer><BarChart data={daily} margin={{ left: -20, right: 4 }}><CartesianGrid vertical={false} stroke={p.grid} /><XAxis dataKey="label" {...axis} minTickGap={18} /><YAxis allowDecimals={false} {...axis} /><Tooltip {...tip} formatter={(v: number, n: string) => [v, n]} labelFormatter={(_, pl) => { const d = pl?.[0]?.payload; return d ? `${fmtDate(d.date)} · ${pct(d.rate)}` : ''; }} /><Legend wrapperStyle={{ fontSize: 12, color: p.tick }} /><Bar dataKey="completed" name="Completed" stackId="a" fill={p.accent} /><Bar dataKey="partial" name="Partial" stackId="a" fill={p.partial} /><Bar dataKey="missed" name="Missed" stackId="a" fill={p.missed} radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer></div>
               </Card>
               <Card title="Weekly completion"><div className="h-56" role="img" aria-label="Weekly completion chart"><ResponsiveContainer><LineChart data={weekly} margin={{ left: -20, right: 12 }}><CartesianGrid vertical={false} stroke={p.grid} /><XAxis dataKey="label" {...axis} /><YAxis domain={[0, 100]} unit="%" {...axis} /><Tooltip {...tip} formatter={(v: number) => [`${v}%`, 'Completion']} /><Line type="monotone" dataKey="rate" stroke={p.info} strokeWidth={2} dot={{ r: 3, fill: p.info }} /></LineChart></ResponsiveContainer></div></Card>
