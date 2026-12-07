@@ -205,30 +205,6 @@ export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signed
         </div>
       </section>
 
-      <section id="habits" className="relative min-h-[760px] bg-[#18100F] py-24 text-[#F5EEE8] sm:py-32">
-        <div aria-hidden className="islamic-pattern pointer-events-none absolute inset-y-0 right-0 w-1/3 opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[0.82fr_1.18fr]">
-          <div data-reveal className="reveal-ready">
-            <SectionHeading eyebrow="02 · Habits" title="Your days shape your life." description="Meaningful change begins with small actions repeated consistently. Create routines, set goals and build habits that support the person you want to become." />
-            {features(['Daily habits', 'Goals by period', 'Streak tracking'])}
-            <Link href={signedIn ? '/habits' : '/register'} className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-[#0B090A] px-5 text-sm font-semibold text-[#F5EEE8] transition hover:-translate-y-0.5 hover:bg-[#18100F]">Build better habits <ArrowRight className="h-4 w-4" /></Link>
-          </div>
-          <div data-reveal className="reveal-ready relative min-h-[430px] rounded-[2rem] border border-[#B99A62]/35 bg-[linear-gradient(145deg,#241614,#18100F)] p-5 shadow-[0_30px_80px_rgba(0,0,0,.3)] sm:p-8">
-            <div className="islamic-pattern absolute inset-5 rounded-[1.5rem] border border-[#B99A62]/15 opacity-35" />
-            <div className="relative ml-auto max-w-md rounded-2xl border border-[#B99A62]/35 bg-[#F5EEE8] p-5 shadow-xl">
-              <div className="flex items-center justify-between"><p className="text-sm font-semibold">Today</p><span className="text-xs text-[#481722]">4 of 6</span></div>
-              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#0B090A]/10"><div className="h-full w-[67%] rounded-full bg-[#B99A62]" /></div>
-              {['Morning Qur’an', 'Fajr Salah', 'Evening walk', 'Read for 20 minutes'].map((name, index) => (
-                <div key={name} className="mt-3 flex items-center gap-3 rounded-xl border border-[#B99A62]/30 bg-[#E8D5BD] p-3 text-[#0B090A]">
-                  <span className={cn('flex h-7 w-7 items-center justify-center rounded-full', index < 2 ? 'bg-[#0B090A] text-[#F5EEE8]' : 'border border-[#0B090A]/15')}>{index < 2 && <Check className="h-3.5 w-3.5" />}</span>
-                  <span className="text-sm">{name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section id="philosophy" className="relative bg-[#481722] py-24 sm:py-32">
         <div aria-hidden className="islamic-pattern pointer-events-none absolute inset-0 opacity-25 [mask-image:linear-gradient(90deg,black,transparent)]" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
@@ -254,6 +230,30 @@ export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signed
         </div>
       </section>
 
+      <section id="habits" className="relative min-h-[760px] bg-[#18100F] py-24 text-[#F5EEE8] sm:py-32">
+        <div aria-hidden className="islamic-pattern pointer-events-none absolute inset-y-0 right-0 w-1/3 opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]" />
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[0.82fr_1.18fr]">
+          <div data-reveal className="reveal-ready">
+            <SectionHeading eyebrow="02 · Habits" title="Your days shape your life." description="Meaningful change begins with small actions repeated consistently. Create routines, set goals and build habits that support the person you want to become." />
+            {features(['Daily habits', 'Goals by period', 'Streak tracking'])}
+            <Link href={signedIn ? '/habits' : '/register'} className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-[#0B090A] px-5 text-sm font-semibold text-[#F5EEE8] transition hover:-translate-y-0.5 hover:bg-[#18100F]">Build better habits <ArrowRight className="h-4 w-4" /></Link>
+          </div>
+          <div data-reveal className="reveal-ready relative min-h-[430px] rounded-[2rem] border border-[#B99A62]/35 bg-[linear-gradient(145deg,#241614,#18100F)] p-5 shadow-[0_30px_80px_rgba(0,0,0,.3)] sm:p-8">
+            <div className="islamic-pattern absolute inset-5 rounded-[1.5rem] border border-[#B99A62]/15 opacity-35" />
+            <div className="relative ml-auto max-w-md rounded-2xl border border-[#B99A62]/35 bg-[#F5EEE8] p-5 shadow-xl">
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold">Today</p><span className="text-xs text-[#481722]">4 of 6</span></div>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#0B090A]/10"><div className="h-full w-[67%] rounded-full bg-[#B99A62]" /></div>
+              {['Morning Qur’an', 'Fajr Salah', 'Evening walk', 'Read for 20 minutes'].map((name, index) => (
+                <div key={name} className="mt-3 flex items-center gap-3 rounded-xl border border-[#B99A62]/30 bg-[#E8D5BD] p-3 text-[#0B090A]">
+                  <span className={cn('flex h-7 w-7 items-center justify-center rounded-full', index < 2 ? 'bg-[#0B090A] text-[#F5EEE8]' : 'border border-[#0B090A]/15')}>{index < 2 && <Check className="h-3.5 w-3.5" />}</span>
+                  <span className="text-sm">{name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="deen" className="relative bg-[#0B090A] py-24 text-[#F5EEE8] sm:py-32">
         <div aria-hidden className="islamic-pattern pointer-events-none absolute inset-0 opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -273,7 +273,7 @@ export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signed
               </article>
             ))}
           </div>
-          <Link href={signedIn ? '/sunnah' : '/register'} className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-[#0B090A] px-5 text-sm font-semibold text-[#F5EEE8] transition hover:-translate-y-0.5">Explore Deen <ArrowRight className="h-4 w-4" /></Link>
+          <Link href={signedIn ? '/deen' : '/register'} className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-[#0B090A] px-5 text-sm font-semibold text-[#F5EEE8] transition hover:-translate-y-0.5">Explore Deen <ArrowRight className="h-4 w-4" /></Link>
         </div>
       </section>
 

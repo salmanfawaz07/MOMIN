@@ -4,17 +4,19 @@
 
 :root, [data-theme='dark'] {
   --bg: 11 9 10;
-  --surface: 24 16 15;
-  --elevated: 36 22 20;
+  --surface: 36 22 20;
+  --elevated: 8 59 43;
   --fg: 245 238 232;
   --muted: 232 213 189;
   --accent: 185 154 98;
   --accent-ink: 11 9 10;
   --accent-strong: 232 213 189;
-  --sage: 72 23 34;
+  --emerald: 6 45 32;
+  --emerald-dark: 8 59 43;
+  --sage: 8 59 43;
   --ivory: 245 238 232;
-  --forest: 11 9 10;
-  --sky: 112 31 48;
+  --forest: 6 45 32;
+  --sky: 6 45 32;
   --sky-strong: 185 154 98;
   --violet: 72 23 34;
   --violet-strong: 185 154 98;
@@ -33,19 +35,21 @@
   --muted: 72 23 34;
   --accent: 185 154 98;
   --accent-ink: 11 9 10;
-  --accent-strong: 112 31 48;
+  --accent-strong: 232 213 189;
+  --emerald: 6 45 32;
+  --emerald-dark: 8 59 43;
   --sage: 232 213 189;
   --ivory: 245 238 232;
-  --forest: 11 9 10;
-  --sky: 112 31 48;
+  --forest: 6 45 32;
+  --sky: 6 45 32;
   --sky-strong: 185 154 98;
   --violet: 72 23 34;
   --violet-strong: 185 154 98;
   --amber: 185 154 98;
-  --amber-strong: 112 31 48;
-  --line: 112 31 48;
+  --amber-strong: 232 213 189;
+  --line: 185 154 98;
   --danger: 185 28 28;
-  --ok: 112 31 48;
+  --ok: 185 154 98;
   color-scheme: light;
 }
 html { background: rgb(var(--bg)); }
@@ -65,9 +69,65 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-muted; }
   .hairline { @apply border-line/15; }
   .scroll-x { overflow-x: auto; scrollbar-width: thin; }
-  .premium-shell { background: linear-gradient(145deg, rgb(var(--surface)), rgb(var(--elevated))); }
+  .premium-shell { background-color: rgb(var(--surface)); }
   .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
   .reveal-ready.is-visible { opacity: 1; transform: none; }
+}
+.authenticated-shell {
+  --elevated: 24 16 15;
+  --sage: 72 23 34;
+  --emerald: 72 23 34;
+  --emerald-dark: 72 23 34;
+  --forest: 36 22 20;
+  --sky: 185 154 98;
+  --sky-strong: 185 154 98;
+  min-height: 100dvh;
+  background-color: rgb(var(--bg));
+  background-image: radial-gradient(ellipse at 82% 0%, rgb(var(--accent) / .1), transparent 48%), url('/patterns/islamic-mosaic.svg');
+  background-size: auto, 180px 180px;
+  background-attachment: fixed;
+}
+.authenticated-shell.home-page-shell {
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgb(var(--accent) / .1), transparent 48%),
+    linear-gradient(rgb(var(--bg) / .5), rgb(var(--bg) / .5)),
+    url('/patterns/islamic-mosaic.svg');
+  background-size: auto, auto, 180px 180px;
+}
+[data-theme='light'] .authenticated-shell {
+  --elevated: 232 213 189;
+  --sky: 185 154 98;
+  --sky-strong: 185 154 98;
+}
+.admin-theme {
+  --bg: 11 9 10;
+  --surface: 36 22 20;
+  --elevated: 24 16 15;
+  --fg: 245 238 232;
+  --muted: 232 213 189;
+  --accent: 185 154 98;
+  --accent-ink: 11 9 10;
+  --accent-strong: 232 213 189;
+  --sage: 72 23 34;
+  --emerald: 72 23 34;
+  --emerald-dark: 72 23 34;
+  --forest: 36 22 20;
+  --ivory: 245 238 232;
+  --sky: 185 154 98;
+  --sky-strong: 185 154 98;
+  --violet: 72 23 34;
+  --violet-strong: 185 154 98;
+  --amber: 185 154 98;
+  --amber-strong: 232 213 189;
+  --line: 232 213 189;
+  --danger: 248 113 113;
+  --ok: 185 154 98;
+  color-scheme: dark;
+}
+.authenticated-shell .manuscript-content-frame {
+  background-color: rgb(var(--elevated));
+  background-image: linear-gradient(rgb(var(--elevated) / .94), rgb(var(--elevated) / .94)), url('/patterns/islamic-mosaic.svg');
+  background-size: auto, 120px 120px;
 }
 .islamic-pattern {
   background-image: url('/patterns/islamic-mosaic.svg');
@@ -129,6 +189,11 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
   transform: rotate(45deg);
 }
 .gold-section-heading { color: rgb(var(--accent)); }
+.arabic-text {
+  font-family: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
+  line-height: 2;
+  font-feature-settings: "kern", "liga";
+}
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .safe-t { padding-top: env(safe-area-inset-top); }
 .keyboard-open nav[aria-label='Main'] { display: none; }

@@ -15,13 +15,21 @@ No marketing copy, habits, or editorial text ships with the code. Landing slides
    Apply `supabase/migrations/0010_community.sql` for privacy-scoped public profiles, posts, follows, messages, reports, RLS policies, and private community-media storage.
    Then apply `supabase/migrations/0011_community_write_hardening.sql` to enforce media ownership and restrict direct writes, including requiring explicit approval before achievement posts can be published.
    Apply `supabase/migrations/0012_prayer_habits_notifications.sql` for prayer-linked habits, prayer-time caching, and duplicate-safe push delivery. It adds the five Salah habits to existing profiles without removing or changing their existing data; future signups can opt in by selecting the Five Daily Salah template.
+   Apply `supabase/migrations/0013_profile_defaults_templates_sunnah.sql` for profile defaults, templates and Sunnah content updates.
+   Then apply `supabase/migrations/0014_deen_cms.sql` to add the Deen Dhikr/Dua library, editorial review and version history, administrator memberships, audit log, and private `deen-media` Storage bucket. Apply `supabase/migrations/0015_empty_seeded_sunnah.sql` afterward to archive untouched starter Sunnah examples while preserving admin-authored or edited entries and their related history. These migrations are not applied automatically by the app.
 3. Copy `.env.example` to `.env.local` and fill in the URL, anon key and service-role key (Project Settings → API).
 4. Supabase → Authentication:
    - URL Configuration: Site URL = your site URL; add `<site>/auth/callback` to Redirect URLs (localhost and production).
    - Providers → Email: enable "Confirm email" for email verification. Configure custom SMTP for production sending.
-5. `npm run dev`. Register an account, then make yourself admin (only possible from the SQL editor):
-   `update public.profiles set role = 'admin' where email = 'you@example.com';`
-   Admins get **Site content** in the profile menu to write the four slides, Terms and Privacy.
+5. `npm run dev`. Register an account, then bootstrap the first Super Admin from the Supabase SQL editor:
+   ```sql
+   update public.profiles set role = 'admin' where email = 'you@example.com';
+   insert into public.admin_memberships (user_id, role, is_active)
+   select id, 'super_admin', true from public.profiles where email = 'you@example.com'
+   on conflict (user_id) do update
+     set role = 'super_admin', is_active = true, deactivated_at = null;
+   ```
+   If migration 0014 is applied after setting the profile role, its backfill creates the membership. If it is already applied, run both statements above. The first Super Admin gets **Site content** in the profile menu to edit the eight public slides, Terms, and Privacy, and can invite other administrators; the service-role key must be configured for invitations and administrator email lookup.
 6. Deploy: import the repo in Vercel, set the same four env vars (`SUPABASE_SERVICE_ROLE_KEY` as a server-only secret), set `NEXT_PUBLIC_SITE_URL` to the production URL.
 
 ### Android app prototype
@@ -43,7 +51,7 @@ Generate VAPID keys with `npx web-push generate-vapid-keys`, then configure `NEX
 
 ### Islamic content
 
-The daily Ayah entries use Uthmani Arabic and the Saheeh International English translation, with direct attribution/source links. Sunnah content is database-backed and only administrators can create or publish entries at `/admin/sunnah`; keep unverified material in draft/review. The initial collection is a curated starting point, not an exhaustive claim to list every Sunnah. Prayer location uses browser geolocation with reverse geocoding or manual OpenStreetMap Nominatim search; Aladhan timings use the saved coordinates, date, calculation method, and Asr school.
+The daily Ayah entries use Uthmani Arabic and the Saheeh International English translation, with direct attribution/source links. Deen content is database-backed: Dhikr and Dua readers are under `/deen`, and authorized editors manage entries at `/admin/dhikr` and `/admin/dua`. Sunnah is part of Deen; the public library starts empty and authorized editors can add entries at `/admin/sunnah` or from the `/admin` dashboard. Submissions, review, approval, publication, unpublishing, and archiving are separate workflow steps. Keep unverified material in draft/review. Prayer location uses browser geolocation with reverse geocoding or manual OpenStreetMap Nominatim search; Aladhan timings use the saved coordinates, date, calculation method, and Asr school.
 
 ### Community
 

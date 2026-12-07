@@ -2,8 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { saveContent, saveSlide } from '@/app/actions';
-import { useApp } from '@/components/data';
-import { Button, EmptyState, Field, Input, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Button, Field, Input, Skeleton, Textarea, useToast } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
 type Slide = { position: number; label: string; heading: string; description: string; background_image_url: string };
@@ -40,16 +39,13 @@ function ContentEditor({ c }: { c: Content }) {
 }
 
 export default function AdminContent() {
-  const { profile } = useApp();
   const [slides, setSlides] = useState<Slide[] | null>(null);
   const [content, setContent] = useState<Content[] | null>(null);
   useEffect(() => {
-    if (profile.role !== 'admin') return;
     const sb = createClient();
     sb.from('landing_slides').select('position, label, heading, description, background_image_url').order('position').then(({ data }) => setSlides((data ?? []) as Slide[]));
     sb.from('site_content').select('key, title, body').order('key').then(({ data }) => setContent((data ?? []) as Content[]));
-  }, [profile.role]);
-  if (profile.role !== 'admin') return <EmptyState title="Not authorised" />;
+  }, []);
   return (
     <div className="animate-rise space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="serif text-4xl sm:text-5xl">Site content</h1><Link href="/admin/sunnah" className="text-sm text-accent-strong underline underline-offset-4">Manage Sunnah library</Link></div>

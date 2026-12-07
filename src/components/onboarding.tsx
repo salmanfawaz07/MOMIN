@@ -43,7 +43,7 @@ export function Onboarding({ initialName, initialStep = 0 }: { initialName: stri
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col" style={{ background: 'radial-gradient(900px 600px at 85% 0%, rgb(var(--line) / .04), transparent 60%), rgb(var(--bg))' }}>
+    <div className="authenticated-shell flex min-h-[100dvh] flex-col">
       <header className="safe-t px-6 py-6 sm:px-12"><Wordmark href="/onboarding" /></header>
       <main className="flex flex-1 items-center justify-center px-4 pb-16">
         <div className="card w-full max-w-md animate-rise p-7 shadow-soft">

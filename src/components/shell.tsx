@@ -12,7 +12,7 @@ import { prayerTimeFor } from '@/lib/prayer-times';
 import { habitDayStates } from '@/lib/schedule.ts';
 import { cn, initials } from '@/lib/utils';
 
-const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/sunnah', label: 'Sunnah', Icon: MoonStar }, { href: '/community', label: 'Community', Icon: Users }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
+const NAV = [{ href: '/home', label: 'Home', Icon: Home }, { href: '/habits', label: 'Habits', Icon: ListChecks }, { href: '/deen', label: 'Deen', Icon: MoonStar }, { href: '/community', label: 'Community', Icon: Users }, { href: '/insights', label: 'Insights', Icon: BarChart3 }, { href: '/calendar', label: 'Calendar', Icon: CalendarDays }];
 export function Avatar({ size = 32 }: { size?: number }) {
   const { profile } = useApp();
   return profile.avatar_url
@@ -111,14 +111,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const dueCount = reminders.filter((r) => r.due).length;
 
   return (
-    <div className="min-h-[100dvh]">
+    <div className={cn('authenticated-shell', path === '/home' && 'home-page-shell')}>
       <ReminderNotifier />
       <header className="safe-t sticky top-0 z-30 px-3 pt-2 sm:px-5">
-        <div className="premium-shell mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 px-3 shadow-[0_18px_50px_rgb(0_0_0_/_.35)] sm:gap-6 sm:px-6 md:h-16">
+        <div className="premium-shell mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 px-3 shadow-[0_14px_35px_rgb(0_0_0_/_.2)] sm:gap-6 sm:px-6 md:h-16">
           <Wordmark href="/home" className="text-lg" />
           <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
             {NAV.map(({ href, label }) => (
-              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('rounded-md px-3.5 py-2 text-sm transition', path === href ? 'bg-line/8 text-fg' : 'text-muted hover:text-fg')}>{label}</Link>
+              <Link key={href} href={href} aria-current={path === href || (href === '/deen' && path.startsWith('/deen/')) ? 'page' : undefined} className={cn('rounded-md border px-3.5 py-2 text-sm transition', path === href || (href === '/deen' && path.startsWith('/deen/')) ? 'border-accent/20 bg-accent-strong/10 text-accent-strong' : 'border-transparent text-muted hover:bg-elevated/40 hover:text-fg')}>{label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1 md:ml-0">
@@ -148,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-16 md:pt-10">{children}</main>
       <nav aria-label="Main" className="safe-b fixed inset-x-2 bottom-2 z-30 grid grid-cols-6 rounded-2xl border border-line/20 bg-surface shadow-soft md:hidden">
         {NAV.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px]', path === href ? 'text-accent-strong' : 'text-muted')}>
+          <Link key={href} href={href} aria-current={path === href || (href === '/deen' && path.startsWith('/deen/')) ? 'page' : undefined} className={cn('m-0.5 flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] transition', path === href || (href === '/deen' && path.startsWith('/deen/')) ? 'bg-accent-strong/10 text-accent-strong' : 'text-muted hover:bg-elevated/40')}>
             <Icon className="h-5 w-5" aria-hidden />{label}
           </Link>
         ))}

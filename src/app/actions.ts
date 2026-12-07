@@ -35,6 +35,10 @@ async function guard<T>(fn: (c: Ctx) => Promise<T>, limit = 120): Promise<Action
 }
 // Untyped Supabase client: results are treated as `any` (DB constraints + RLS validate the real shape).
 const check = (r: { data: any; error: unknown }): any => { if (r.error) throw r.error; return r.data; };
+async function requireAdminPermission(sb: Awaited<ReturnType<typeof createClient>>, permission: string) {
+  const allowed = check(await sb.rpc('has_admin_permission', { p_permission: permission }));
+  if (allowed !== true) fail('Not authorised');
+}
 
 async function saveHabitImpl({ sb, userId, tz }: Ctx, raw: HabitInput) {
   const parsed = habitSchema.safeParse(raw);
@@ -524,8 +528,8 @@ export async function markCommunityConversationRead(conversationId: string) {
 }
 
 export async function saveSunnahEntry(raw: unknown) {
-  return guard(async ({ sb, userId, role }) => {
-    if (role !== 'admin') return fail('Not authorised');
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
     const v = sunnahEntrySchema.parse(raw);
     const slugSource = typeof v.slug === 'string' ? v.slug : v.title;
     const slug = slugSource.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180);
@@ -535,26 +539,325 @@ export async function saveSunnahEntry(raw: unknown) {
       category: category.name, category_id: v.category_id, title: v.title, slug,
       short_description: v.short_description, detailed_explanation: v.detailed_explanation,
       practice_guidance: v.practice_guidance, arabic: v.arabic, english: v.english,
-      source_book: v.source_book, hadith_number: v.hadith_number, reference: v.reference, source_url: v.source_url,
-      grading: v.grading, scholarly_notes: v.scholarly_notes, status: v.status,
-      published: v.status === 'published', created_by: userId,
+      source_book: v.source_book, hadith_number: v.hadith_number, reference: v.reference, source_url: v.source_url || '',
+      grading: v.grading, scholarly_notes: v.scholarly_notes,
+      source_type: v.source_type,
+      chapter: v.chapter,
+      narrator: v.narrator,
+      arabic_source_reference: v.arabic_source_reference,
+      english_source_reference: v.english_source_reference,
+      grading_authority: v.grading_authority,
+      verification_notes: v.verification_notes,
+      tags: [...new Set(v.tags.split(',').map((tag) => tag.trim()).filter(Boolean))],
+      benefits: v.benefits,
+      practical_application: v.practical_application,
+      when_to_practice: v.when_to_practice,
+      reward_text: v.reward_text,
+      reward_reference: v.reward_reference,
     };
-    if (v.id) check(await sb.from('sunnah_entries').update(row).eq('id', v.id).select('id').single());
-    else check(await sb.from('sunnah_entries').insert(row).select('id').single());
+    const saved = v.id
+      ? check(await sb.from('sunnah_entries').update(row).eq('id', v.id).select('id').single())
+      : check(await sb.from('sunnah_entries').insert(row).select('id').single());
+    const sourceFields = {
+      source_type: v.source_type,
+      source_name: v.source_book,
+      source_work: v.source_book,
+      chapter: v.chapter,
+      narrator: v.narrator,
+      reference_text: v.reference,
+      source_url: v.source_url || null,
+      position: 0,
+    };
+    const { data: existingSource, error: sourceLookupError } = await sb.from('sunnah_source_references')
+      .select('id').eq('sunnah_entry_id', saved.id).order('position').limit(1).maybeSingle();
+    if (sourceLookupError) throw sourceLookupError;
+    if (existingSource) check(await sb.from('sunnah_source_references').update(sourceFields).eq('id', existingSource.id));
+    else check(await sb.from('sunnah_source_references').insert({ ...sourceFields, sunnah_entry_id: saved.id }));
+    revalidatePath('/deen/sunnah');
+    revalidatePath('/deen');
     revalidatePath('/sunnah');
     revalidatePath('/admin/sunnah');
     return null;
   }, 30);
 }
 
+export async function submitSunnahEntryForReview(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    const entryId = z.string().uuid().parse(id);
+    check(await sb.rpc('submit_sunnah_entry_for_review', { p_entry_id: entryId, p_change_summary: '' }));
+    revalidatePath('/admin/sunnah');
+    return null;
+  }, 30);
+}
+
+export async function reviewSunnahEntry(id: string, decision: 'approved' | 'rejected', comments = '') {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.review');
+    const entryId = z.string().uuid().parse(id);
+    const parsedDecision = z.enum(['approved', 'rejected']).parse(decision);
+    check(await sb.rpc('review_sunnah_entry', {
+      p_entry_id: entryId,
+      p_decision: parsedDecision,
+      p_comments: z.string().max(2000).parse(comments),
+    }));
+    revalidatePath('/admin/sunnah');
+    return null;
+  }, 30);
+}
+
+export async function publishSunnahEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    check(await sb.rpc('publish_sunnah_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/sunnah');
+    revalidatePath('/deen/sunnah');
+    revalidatePath('/deen');
+    return null;
+  }, 30);
+}
+
+export async function unpublishSunnahEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    check(await sb.rpc('unpublish_sunnah_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/sunnah');
+    revalidatePath('/deen/sunnah');
+    revalidatePath('/deen');
+    return null;
+  }, 30);
+}
+
+export async function softDeleteSunnahEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    check(await sb.rpc('soft_delete_sunnah_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/sunnah');
+    revalidatePath('/deen/sunnah');
+    revalidatePath('/deen');
+    return null;
+  }, 30);
+}
+
+const deenEntrySchema = z.object({
+  id: z.string().uuid().optional(),
+  content_type: z.enum(['dhikr', 'dua']),
+  category_id: z.string().uuid(),
+  slug: z.string().trim().max(160).optional(),
+  recommended_repetitions: z.number().int().min(1).max(10000).nullable(),
+  counter_enabled: z.boolean(),
+  timing: z.string().trim().max(1600).default(''),
+  recommended_time: z.string().trim().max(500).default(''),
+  virtue_description: z.string().trim().max(5000).default(''),
+  virtue_reference: z.string().trim().max(500).default(''),
+  locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/).default('en'),
+  title: z.string().trim().min(1).max(240),
+  short_description: z.string().trim().max(500).default(''),
+  arabic_text: z.string().trim().min(1).max(10000),
+  transliteration: z.string().trim().max(10000).default(''),
+  translation: z.string().trim().min(1).max(10000),
+  explanation: z.string().trim().max(10000).default(''),
+  context: z.string().trim().max(5000).default(''),
+  usage_notes: z.string().trim().max(5000).default(''),
+  source_type: z.enum(['quran', 'hadith', 'scholarly_work', 'other']),
+  source_name: z.string().trim().min(1).max(200),
+  source_work: z.string().trim().max(240).default(''),
+  chapter: z.string().trim().max(240).default(''),
+  narrator: z.string().trim().max(240).default(''),
+  surah_name: z.string().trim().max(120).default(''),
+  surah_number: z.number().int().min(1).max(114).nullable().default(null),
+  ayah_number: z.number().int().positive().nullable().default(null),
+  reference_text: z.string().trim().min(1).max(500),
+  edition: z.string().trim().max(240).default(''),
+  numbering_system: z.string().trim().max(160).default(''),
+  translator: z.string().trim().max(200).default(''),
+  author: z.string().trim().max(200).default(''),
+  publication_details: z.string().trim().max(1000).default(''),
+  verification_notes: z.string().trim().max(2000).default(''),
+  source_url: z.string().trim().max(1000).url().refine((value) => value.startsWith('https://'), 'Source must use HTTPS').or(z.literal('')).default(''),
+  grade: z.enum(['sahih', 'hasan', 'daif', 'mawdu', 'other']).nullable().default(null),
+  scholar_name: z.string().trim().max(200).default(''),
+  grading_opinion: z.string().trim().max(2000).default(''),
+});
+
+export async function saveDeenEntry(raw: unknown) {
+  return guard(async ({ sb, userId }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    const v = deenEntrySchema.parse(raw);
+    if (v.content_type === 'dhikr' && v.counter_enabled && v.recommended_repetitions === null) {
+      return fail('Set a sourced repetition count or turn off the counter.');
+    }
+    if (v.grade && !v.scholar_name.trim()) return fail('Enter the scholar or authority for the grading.');
+    const category = check(await sb.from('deen_categories').select('id')
+      .eq('id', v.category_id).eq('content_type', v.content_type).is('deleted_at', null).single());
+    if (!category) return fail('Choose an active category for this content type.');
+    const slugSource = v.slug?.trim() || v.title;
+    const slug = slugSource.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 160);
+    if (!slug) return fail('Enter a title that can form a URL slug.');
+
+    const entryData = {
+      content_type: v.content_type,
+      category_id: category.id,
+      slug,
+      recommended_repetitions: v.recommended_repetitions,
+      counter_enabled: v.counter_enabled,
+      timing: v.timing,
+      recommended_time: v.recommended_time,
+      virtue_description: v.virtue_description,
+      virtue_reference: v.virtue_reference,
+    };
+    const entry = v.id
+      ? check(await sb.from('deen_entries').update(entryData).eq('id', v.id).select('id').single())
+      : check(await sb.from('deen_entries').insert(entryData).select('id').single());
+    const entryId = entry.id as string;
+    const translationData = {
+      entry_id: entryId,
+      locale: v.locale,
+      title: v.title,
+      short_description: v.short_description,
+      arabic_text: v.arabic_text,
+      transliteration: v.transliteration,
+      translation: v.translation,
+      explanation: v.explanation,
+      context: v.context,
+      usage_notes: v.usage_notes,
+    };
+    check(await sb.from('deen_entry_translations').upsert(translationData, { onConflict: 'entry_id,locale' }));
+
+    const sourceFields = {
+      source_type: v.source_type,
+      source_name: v.source_name,
+      source_work: v.source_work,
+      chapter: v.chapter,
+      narrator: v.narrator,
+      surah_name: v.surah_name,
+      surah_number: v.surah_number,
+      ayah_number: v.ayah_number,
+      reference_text: v.reference_text,
+      edition: v.edition,
+      numbering_system: v.numbering_system,
+      translator: v.translator,
+      author: v.author,
+      publication_details: v.publication_details,
+      verification_notes: v.verification_notes,
+      source_url: v.source_url || null,
+      position: 0,
+    };
+    const { data: source, error: sourceLookupError } = await sb.from('deen_source_references')
+      .select('id').eq('entry_id', entryId).order('position').limit(1).maybeSingle();
+    if (sourceLookupError) throw sourceLookupError;
+    const savedSource = source
+      ? check(await sb.from('deen_source_references').update(sourceFields).eq('id', source.id).select('id').single())
+      : check(await sb.from('deen_source_references').insert({ ...sourceFields, entry_id: entryId }).select('id').single());
+    const { data: existingGrade, error: gradeLookupError } = await sb.from('deen_grading_opinions')
+      .select('id').eq('entry_id', entryId).order('created_at').limit(1).maybeSingle();
+    if (gradeLookupError) throw gradeLookupError;
+    if (v.grade) {
+      const gradeData = {
+        entry_id: entryId,
+        source_reference_id: savedSource.id,
+        grade: v.grade,
+        scholar_name: v.scholar_name,
+        opinion: v.grading_opinion,
+      };
+      if (existingGrade) check(await sb.from('deen_grading_opinions').update(gradeData).eq('id', existingGrade.id));
+      else check(await sb.from('deen_grading_opinions').insert(gradeData));
+    } else if (existingGrade) {
+      check(await sb.from('deen_grading_opinions').delete().eq('id', existingGrade.id));
+    }
+
+    revalidatePath('/deen');
+    revalidatePath(`/deen/${v.content_type}`);
+    revalidatePath('/admin');
+    revalidatePath(`/admin/${v.content_type}`);
+    return { id: entryId };
+  }, 30);
+}
+
+export async function submitDeenEntryForReview(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    const entryId = z.string().uuid().parse(id);
+    check(await sb.rpc('submit_deen_entry_for_review', { p_entry_id: entryId, p_change_summary: '' }));
+    revalidatePath('/admin/reviews');
+    return null;
+  }, 30);
+}
+
+export async function reviewDeenEntry(id: string, decision: 'approved' | 'rejected', comments = '') {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.review');
+    check(await sb.rpc('review_deen_entry', {
+      p_entry_id: z.string().uuid().parse(id),
+      p_decision: z.enum(['approved', 'rejected']).parse(decision),
+      p_comments: z.string().max(2000).parse(comments),
+    }));
+    revalidatePath('/admin/reviews');
+    revalidatePath('/admin/dhikr');
+    revalidatePath('/admin/dua');
+    return null;
+  }, 30);
+}
+
+export async function publishDeenEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    check(await sb.rpc('publish_deen_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/reviews');
+    revalidatePath('/deen/dhikr');
+    revalidatePath('/deen/dua');
+    revalidatePath('/deen');
+    return null;
+  }, 30);
+}
+
+export async function unpublishDeenEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    check(await sb.rpc('unpublish_deen_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/reviews');
+    revalidatePath('/deen/dhikr');
+    revalidatePath('/deen/dua');
+    revalidatePath('/deen');
+    return null;
+  }, 30);
+}
+
+export async function softDeleteDeenEntry(id: string) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    check(await sb.rpc('soft_delete_deen_entry', { p_entry_id: z.string().uuid().parse(id) }));
+    revalidatePath('/admin/reviews');
+    revalidatePath('/admin/dhikr');
+    revalidatePath('/admin/dua');
+    revalidatePath('/deen/dhikr');
+    revalidatePath('/deen/dua');
+    return null;
+  }, 30);
+}
+
+export async function setDeenBookmark(entryId: string, bookmarked: boolean) {
+  return guard(async ({ sb, userId }) => {
+    const id = z.string().uuid().parse(entryId);
+    if (bookmarked) {
+      check(await sb.from('deen_entry_bookmarks').upsert({ user_id: userId, entry_id: id }, { onConflict: 'user_id,entry_id' }));
+    } else {
+      check(await sb.from('deen_entry_bookmarks').delete().eq('user_id', userId).eq('entry_id', id));
+    }
+    revalidatePath('/deen/dhikr');
+    revalidatePath('/deen/dua');
+    return null;
+  }, 60);
+}
+
 export async function saveSunnahCategory(raw: unknown) {
-  return guard(async ({ sb, role }) => {
-    if (role !== 'admin') return fail('Not authorised');
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
     const v=sunnahCategorySchema.parse(raw);
     const slug=v.name.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,120);
     if(!slug)return fail('Category name must include a letter or number.');
-    check(await sb.from('sunnah_categories').insert({name:v.name,slug,description:v.description,position:999,published:true}).select('id').single());
-    revalidatePath('/sunnah');revalidatePath('/admin/sunnah');
+    check(await sb.from('sunnah_categories').insert({name:v.name,slug,description:v.description,position:999}).select('id').single());
+    revalidatePath('/deen/sunnah');revalidatePath('/sunnah');revalidatePath('/admin/sunnah');
     return null;
   },30);
 }
@@ -581,6 +884,7 @@ export async function setSunnahCompletion(sunnahId: string, date: string, comple
       check(await sb.from('user_sunnah_completions').delete()
         .eq('user_id', userId).eq('sunnah_id', sunnahId).eq('local_date', date).select('sunnah_id'));
     }
+    revalidatePath('/deen/sunnah');
     revalidatePath('/sunnah');
     return null;
   }, 120);
@@ -588,8 +892,8 @@ export async function setSunnahCompletion(sunnahId: string, date: string, comple
 
 // Admin-only content editing (role is read from the database, never from the client; RLS also enforces it).
 export async function saveSlide(raw: unknown) {
-  return guard(async ({ sb, role }) => {
-    if (role !== 'admin') return fail('Not authorised');
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'system.manage');
     const { position, ...rest } = slideSchema.parse(raw);
     check(await sb.from('landing_slides').update(rest).eq('position', position).select('position').single());
     revalidatePath('/');
@@ -597,8 +901,8 @@ export async function saveSlide(raw: unknown) {
   }, 30);
 }
 export async function saveContent(raw: unknown) {
-  return guard(async ({ sb, role }) => {
-    if (role !== 'admin') return fail('Not authorised');
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'system.manage');
     const { key, ...rest } = contentSchema.parse(raw);
     check(await sb.from('site_content').update(rest).eq('key', key).select('key').single());
     revalidatePath(`/${key}`);

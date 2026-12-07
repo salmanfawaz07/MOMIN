@@ -21,7 +21,12 @@ export interface SunnahEntry {
   detailed_explanation: string; practice_guidance: string; arabic: string;
   english: string; reference: string; source_book: string; grading: string;
   slug?: string; category_id?: string|null; hadith_number?: string|null;
-  source_url?: string; scholarly_notes?: string; status?: 'draft'|'review'|'published'|'archived';
+  source_url?: string; scholarly_notes?: string; verification_status?: 'unverified'|'verified'|'needs_review';
+  source_type?: 'quran'|'hadith'|'scholarly_explanation'|'other'; chapter?: string; narrator?: string;
+  arabic_source_reference?: string; english_source_reference?: string; grading_authority?: string;
+  verification_notes?: string; tags?: string[]; benefits?: string; practical_application?: string;
+  when_to_practice?: string; reward_text?: string; reward_reference?: string;
+  status?: 'draft'|'review'|'approved'|'rejected'|'published'|'unpublished'|'archived';
 }
 export interface SunnahCategory { id: string; slug: string; name: string; description: string; position: number }
 export interface QuranVerse {
