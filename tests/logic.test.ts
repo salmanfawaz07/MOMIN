@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn } from '../src/lib/dates.ts';
 import { aggregateDays, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
-import { habitSchema } from '../src/lib/schemas.ts';
+import { communityUsernameSchema, habitSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
 
@@ -14,6 +14,13 @@ const map = (...e: [string, CompletionLite][]) => new Map(e);
 test('habit descriptions have no application length cap', () => {
   const habit = { name: 'Test habit', habit_type: 'checkbox', recurrence_type: 'daily', start_date: '2026-11-30' };
   assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(100_000) }).success, true);
+});
+
+test('community usernames normalize case and enforce public profile constraints', () => {
+  assert.equal(communityUsernameSchema.parse('  Noor_123  '), 'noor_123');
+  assert.equal(communityUsernameSchema.safeParse('ab').success, false);
+  assert.equal(communityUsernameSchema.safeParse('noor-name').success, false);
+  assert.equal(communityUsernameSchema.safeParse('n'.repeat(31)).success, false);
 });
 
 test('date helpers are timezone-safe', () => {

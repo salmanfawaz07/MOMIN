@@ -68,6 +68,10 @@ export const notifSchema = z.object({
 
 export const slideSchema = z.object({ position: z.number().int().min(1).max(4), label: z.string().max(80), heading: z.string().max(200), description: z.string().max(2000), background_image_url: z.string().max(500).refine((s) => s === '' || /^https:\/\//.test(s), 'Must be an https:// URL') });
 export const contentSchema = z.object({ key: z.enum(['terms', 'privacy']), title: z.string().max(200), body: z.string().max(100000) });
+export const communityUsernameSchema = z.string().trim().toLowerCase()
+  .min(3, 'Username must be at least 3 characters')
+  .max(30, 'Username must be 30 characters or fewer')
+  .regex(/^[a-z0-9_]+$/, 'Use lowercase letters, numbers, and underscores only');
 
 export const goalSchema = z.object({
   id: z.string().uuid().optional(),

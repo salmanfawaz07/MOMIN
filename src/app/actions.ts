@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { isValidYMD, todayIn } from '@/lib/dates.ts';
 import { statusFromValue } from '@/lib/schedule.ts';
 import { rateLimit } from '@/lib/ratelimit';
-import { completionSchema, contentSchema, goalSchema, habitSchema, notifSchema, preferencesSchema, prayerPreferenceSchema, slideSchema, sunnahCategorySchema, sunnahEntrySchema, type CompletionInput, type HabitInput, type GoalInput } from '@/lib/schemas.ts';
+import { communityUsernameSchema, completionSchema, contentSchema, goalSchema, habitSchema, notifSchema, preferencesSchema, prayerPreferenceSchema, slideSchema, sunnahCategorySchema, sunnahEntrySchema, type CompletionInput, type HabitInput, type GoalInput } from '@/lib/schemas.ts';
 import type { ActionResult, Completion } from '@/lib/types';
 import { z } from 'zod';
 
@@ -29,6 +29,9 @@ async function guard<T>(fn: (c: Ctx) => Promise<T>, limit = 120): Promise<Action
     console.error('[action]', e);
     if (dbError.code === '23514' && (dbError.constraint === 'habits_description_check' || dbError.message?.includes('habits_description_check'))) {
       return { ok: false, error: 'Run supabase/migrations/0005_habit_description_unlimited.sql in Supabase, then try saving the habit again.' };
+    }
+    if (dbError.code === '23505' && (dbError.constraint?.includes('community_profiles_username') || dbError.message?.includes('community_profiles_username'))) {
+      return { ok: false, error: 'That username is already taken. Choose another one.' };
     }
     return { ok: false, error: dbError.code === '23505' ? 'That already exists.' : 'Something went wrong. Please try again.' };
   }
@@ -258,13 +261,27 @@ export async function setAvatar(url: string | null) {
   }, 20);
 }
 
-const onboardingSchema = z.object({ display_name: z.string().trim().max(60).optional(), timezone: z.string().optional(), week_start: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(), theme: z.enum(['dark', 'light']).optional(), habit: z.any().optional() });
+const onboardingSchema = z.object({
+  display_name: z.string().trim().max(60).optional(),
+  timezone: z.string().optional(),
+  week_start: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(),
+  theme: z.enum(['dark', 'light']).optional(),
+  habit: z.any().optional(),
+  community_profile: z.object({
+    username: communityUsernameSchema,
+    bio: z.string().trim().max(500),
+  }),
+});
 export async function completeOnboarding(raw: unknown) {
   return guard(async (c) => {
     const v = onboardingSchema.parse(raw);
     const prayer = await c.sb.from('prayer_preferences').select('latitude,longitude').eq('user_id', c.userId).maybeSingle();
     check(prayer);
     if (prayer.data?.latitude == null || prayer.data.longitude == null) return fail('Choose a prayer location before finishing setup.');
+    check(await c.sb.from('community_profiles').update({
+      ...v.community_profile,
+      visibility: 'public',
+    }).eq('user_id', c.userId).select('user_id').single());
     const patch: Record<string, unknown> = { onboarded: true };
     if (v.display_name) patch.display_name = v.display_name;
     if (v.timezone) { const p = preferencesSchema.shape.timezone.safeParse(v.timezone); if (!p.success) return fail('Unknown timezone'); patch.timezone = v.timezone; }
@@ -349,7 +366,7 @@ const communityImagePath = (path: string, userId: string) =>
 export async function updateCommunityProfile(raw: unknown) {
   return guard(async ({ sb, userId }) => {
     const v = z.object({
-      username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/),
+      username: communityUsernameSchema,
       bio: z.string().trim().max(500),
       visibility: z.enum(['public','private']),
       show_posts: z.boolean(),

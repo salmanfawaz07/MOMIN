@@ -61,7 +61,7 @@ function SectionHeading({ eyebrow, title, description }: { eyebrow: string; titl
   );
 }
 
-export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signedIn: boolean; isAdmin: boolean }) {
+export function Landing({ slides, signedIn, isAdmin, memberCount }: { slides: Slide[]; signedIn: boolean; isAdmin: boolean; memberCount: number }) {
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -337,7 +337,10 @@ export function Landing({ slides, signedIn, isAdmin }: { slides: Slide[]; signed
             </div>
             <div className="absolute bottom-0 left-0 w-[72%] rounded-2xl border border-[#F5EEE8]/15 bg-[#F5EEE8]/10 p-5 shadow-2xl backdrop-blur-xl">
               <div className="flex items-center gap-2"><Users className="h-4 w-4 text-[#B99A62]" /><p className="text-sm font-semibold">People growing together</p></div>
-              <div className="mt-5 flex -space-x-2">{['M', 'R', 'S', 'Z'].map((letter) => <span key={letter} className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#481722] bg-[#0B090A] font-serif">{letter}</span>)}</div>
+              <div className="mt-5 flex items-center gap-3">
+                <span className="font-serif text-4xl tabular-nums text-[#E8D5BD]">{memberCount.toLocaleString()}</span>
+                <span className="text-sm text-[#F5EEE8]/75">{memberCount === 1 ? 'member' : 'members'} across MOMIN</span>
+              </div>
             </div>
           </div>
         </div>

@@ -4,17 +4,19 @@ import { useMemo, useState } from 'react';
 import { completeOnboarding } from '@/app/actions';
 import { PrayerLocationEditor } from './prayer-location-editor';
 import { Wordmark } from './brand';
-import { Button, Field, Input, Segmented, Select } from './ui';
+import { Button, Field, Input, Segmented, Select, Textarea } from './ui';
 import { todayIn } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
 
-const STEPS = ['Display name', 'Timezone', 'Prayer location', 'Week starts', 'First habit', 'Appearance'];
-export function Onboarding({ initialName, initialStep = 0 }: { initialName: string; initialStep?: number }) {
+const STEPS = ['Display name', 'Timezone', 'Prayer location', 'Week starts', 'First habit', 'Appearance', 'Community profile'];
+export function Onboarding({ initialName, initialUsername, initialBio, initialStep = 0 }: { initialName: string; initialUsername: string; initialBio: string; initialStep?: number }) {
   const router = useRouter();
   const detected = useMemo(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }, []);
   const zones = useMemo(() => { try { const z = (Intl as any).supportedValuesOf('timeZone') as string[]; return z.includes(detected) ? z : [detected, ...z]; } catch { return [detected]; } }, [detected]);
   const [step, setStep] = useState(initialStep);
   const [name, setName] = useState(initialName);
+  const [username, setUsername] = useState(initialUsername);
+  const [bio, setBio] = useState(initialBio);
   const [tz, setTz] = useState(detected);
   const [hasPrayerLocation, setHasPrayerLocation] = useState(false);
   const [weekStart, setWeekStart] = useState<0 | 1 | 6>(1);
@@ -30,7 +32,14 @@ export function Onboarding({ initialName, initialStep = 0 }: { initialName: stri
   const finish = async (skipHabit = false) => {
     setBusy(true); setError(null);
     const habit = !skipHabit && hName.trim() ? { name: hName.trim(), habit_type: hType, target_value: hType === 'checkbox' ? null : Number(hTarget) || null, unit: hType === 'numeric' ? hUnit : null, recurrence_type: 'daily', start_date: todayIn(tz), active: true } : undefined;
-    const r = await completeOnboarding({ display_name: name.trim() || undefined, timezone: tz, week_start: weekStart, theme, habit });
+    const r = await completeOnboarding({
+      display_name: name.trim() || undefined,
+      timezone: tz,
+      week_start: weekStart,
+      theme,
+      habit,
+      community_profile: { username: username.trim().toLowerCase(), bio: bio.trim() },
+    });
     if (!r.ok) { setError(r.error); setBusy(false); return; }
     router.replace('/home'); router.refresh();
   };
@@ -39,6 +48,8 @@ export function Onboarding({ initialName, initialStep = 0 }: { initialName: stri
     setError(null);
     if (step === 2 && !hasPrayerLocation) { setError('Choose a location to continue.'); return; }
     if (step === 4 && hName.trim() && hType !== 'checkbox' && !(Number(hTarget) > 0)) { setError('Enter a target greater than 0, or leave the name empty to skip.'); return; }
+    if (step === 6 && !/^[a-z0-9_]{3,30}$/i.test(username.trim())) { setError('Choose a username with 3–30 letters, numbers, or underscores.'); return; }
+    if (step === 6) setUsername(username.trim().toLowerCase());
     last ? finish() : setStep(step + 1);
   };
 
@@ -70,12 +81,20 @@ export function Onboarding({ initialName, initialStep = 0 }: { initialName: stri
               </>
             )}
             {step === 5 && <Segmented label="Appearance" value={theme} onChange={pick} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />}
+            {step === 6 && (
+              <>
+                <p className="text-sm text-muted">Choose how people will find you in Community.</p>
+                <Field label="Username" hint="3–30 letters, numbers, or underscores.">{(id, a) => <Input id={id} value={username} maxLength={30} autoCapitalize="none" autoComplete="username" onChange={(e) => setUsername(e.target.value)} data-autofocus {...a} />}</Field>
+                <Field label="Bio (optional)">{(id) => <Textarea id={id} value={bio} maxLength={500} onChange={(e) => setBio(e.target.value)} placeholder="A short introduction" />}</Field>
+                <p className="rounded-md border border-accent/20 bg-elevated p-3 text-xs leading-5 text-muted">Your community profile will be public so other members can find and connect with you. You can make it private later in Settings → Privacy.</p>
+              </>
+            )}
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           </div>
           <div className="mt-7 flex items-center justify-between">
             <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</Button>
             <div className="flex gap-2">
-              {step !== 0 && step !== 2 && <Button variant="ghost" disabled={busy} onClick={() => (last ? finish() : step === 4 ? (setHName(''), setStep(5)) : setStep(step + 1))}>Skip</Button>}
+              {step !== 0 && step !== 2 && !last && <Button variant="ghost" disabled={busy} onClick={() => (step === 4 ? (setHName(''), setStep(5)) : setStep(step + 1))}>Skip</Button>}
               <Button variant="primary" loading={busy} onClick={next}>{last ? 'Finish' : 'Next'}</Button>
             </div>
           </div>
