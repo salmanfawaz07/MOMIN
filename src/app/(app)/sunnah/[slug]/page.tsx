@@ -6,6 +6,7 @@ import { ArrowLeft, Bookmark, CheckCircle2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { recordSunnahView, setSunnahBookmark, setSunnahCompletion } from '@/app/actions';
 import { useApp } from '@/components/data';
+import { ManuscriptContentFrame } from '@/components/islamic-design';
 import { createClient } from '@/lib/supabase/client';
 import type { SunnahEntry } from '@/lib/types';
 import { Button, EmptyState, useToast } from '@/components/ui';
@@ -72,18 +73,18 @@ export default function SunnahDetailPage() {
   return (
     <article className="mx-auto max-w-3xl animate-rise space-y-6">
       <Link href="/sunnah" className="inline-flex items-center gap-2 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4"/>Back to Sunnah</Link>
-      <header className="card p-6 sm:p-8">
+      <header className="card manuscript-content-frame p-6 sm:p-8">
         <p className="eyebrow">{entry.category}</p>
         <h1 className="serif mt-2 text-4xl sm:text-5xl">{entry.title}</h1>
         <p className="mt-4 text-base leading-7 text-muted">{entry.short_description}</p>
       </header>
-      <div className="card space-y-6 p-6 sm:p-8">
+      <ManuscriptContentFrame className="card space-y-6 p-6 sm:p-8">
         <section><h2 className="eyebrow">Explanation</h2><p className="mt-3 leading-7">{entry.detailed_explanation}</p></section>
-        {entry.arabic && <section><h2 className="eyebrow">Arabic text</h2><p dir="rtl" className="mt-3 text-right font-serif text-2xl leading-10">{entry.arabic}</p></section>}
+        {entry.arabic && <section className="rounded-xl border border-accent/20 bg-elevated p-5"><h2 className="eyebrow">Arabic text</h2><p dir="rtl" className="mt-3 text-right font-serif text-2xl leading-10">{entry.arabic}</p></section>}
         {entry.english && <section><h2 className="eyebrow">Translation</h2><p className="mt-3 leading-7">{entry.english}</p></section>}
         <section><h2 className="eyebrow">How to practise it</h2><p className="mt-3 leading-7">{entry.practice_guidance}</p></section>
         <section className="border-t border-line/10 pt-5"><h2 className="eyebrow">Source and grading</h2><p className="mt-2 text-sm">{entry.source_book} · {entry.hadith_number || entry.reference} · {entry.grading || 'Grading not supplied'}</p>{entry.scholarly_notes && <p className="mt-2 text-sm text-muted">{entry.scholarly_notes}</p>}<a className="mt-3 inline-block text-sm text-accent-strong underline underline-offset-4" href={entry.source_url} target="_blank" rel="noreferrer">View source reference</a></section>
-      </div>
+      </ManuscriptContentFrame>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={toggleCompletion}><CheckCircle2 className="h-4 w-4"/>{completed?'Completed today — undo':'Mark completed today'}</Button>
         <Button onClick={toggleBookmark}><Bookmark className={`h-4 w-4 ${bookmarked?'fill-current':''}`}/>{bookmarked?'Bookmarked':'Bookmark'}</Button>

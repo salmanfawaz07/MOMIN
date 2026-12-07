@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
 };
-export const viewport: Viewport = { themeColor: '#102B23', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#0B090A', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 const themeScript = `try{var t=localStorage.getItem('momin-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){}`;
 

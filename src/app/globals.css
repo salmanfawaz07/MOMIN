@@ -2,58 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
-/* MOMIN brand tokens (RGB channels keep Tailwind alpha modifiers working). */
 :root, [data-theme='dark'] {
-  --bg: 16 43 35;
-  --surface: 24 49 40;
-  --elevated: 39 61 51;
-  --fg: 231 224 210;
-  --muted: 180 188 178;
-  --accent: 155 120 67;
-  --accent-ink: 16 43 35;
-  --accent-strong: 155 120 67;
-  --sage: 83 104 88;
-  --ivory: 231 224 210;
-  --forest: 16 43 35;
-  --sky: 83 104 88;
-  --sky-strong: 83 104 88;
-  --violet: 155 120 67;
-  --violet-strong: 155 120 67;
-  --amber: 155 120 67;
-  --amber-strong: 155 120 67;
-  --line: 231 224 210;
+  --bg: 11 9 10;
+  --surface: 24 16 15;
+  --elevated: 36 22 20;
+  --fg: 245 238 232;
+  --muted: 232 213 189;
+  --accent: 185 154 98;
+  --accent-ink: 11 9 10;
+  --accent-strong: 232 213 189;
+  --sage: 72 23 34;
+  --ivory: 245 238 232;
+  --forest: 11 9 10;
+  --sky: 112 31 48;
+  --sky-strong: 185 154 98;
+  --violet: 72 23 34;
+  --violet-strong: 185 154 98;
+  --amber: 185 154 98;
+  --amber-strong: 232 213 189;
+  --line: 232 213 189;
   --danger: 248 113 113;
-  --ok: 83 104 88;
+  --ok: 185 154 98;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --bg: 231 224 210;
-  --surface: 239 234 222;
-  --elevated: 248 244 235;
-  --fg: 16 43 35;
-  --muted: 83 104 88;
-  --accent: 155 120 67;
-  --accent-ink: 255 253 248;
-  --accent-strong: 155 120 67;
-  --sage: 83 104 88;
-  --ivory: 231 224 210;
-  --forest: 16 43 35;
-  --sky: 83 104 88;
-  --sky-strong: 83 104 88;
-  --violet: 155 120 67;
-  --violet-strong: 155 120 67;
-  --amber: 155 120 67;
-  --amber-strong: 155 120 67;
-  --line: 16 43 35;
+  --bg: 245 238 232;
+  --surface: 232 213 189;
+  --elevated: 245 238 232;
+  --fg: 11 9 10;
+  --muted: 72 23 34;
+  --accent: 185 154 98;
+  --accent-ink: 11 9 10;
+  --accent-strong: 112 31 48;
+  --sage: 232 213 189;
+  --ivory: 245 238 232;
+  --forest: 11 9 10;
+  --sky: 112 31 48;
+  --sky-strong: 185 154 98;
+  --violet: 72 23 34;
+  --violet-strong: 185 154 98;
+  --amber: 185 154 98;
+  --amber-strong: 112 31 48;
+  --line: 112 31 48;
   --danger: 185 28 28;
-  --ok: 83 104 88;
+  --ok: 112 31 48;
   color-scheme: light;
 }
 html { background: rgb(var(--bg)); }
 body {
   @apply font-sans text-fg antialiased;
   background-color: rgb(var(--bg));
-  background-image: radial-gradient(ellipse at 88% -8%, rgb(var(--accent) / 0.08), transparent 38%), radial-gradient(ellipse at -8% 32%, rgb(var(--sage) / 0.12), transparent 42%);
+  background-image: radial-gradient(ellipse at 88% -8%, rgb(var(--accent) / 0.08), transparent 38%), radial-gradient(ellipse at -8% 32%, rgb(var(--sage) / 0.12), transparent 42%), url('/patterns/islamic-mosaic.svg');
+  background-size: auto, auto, 180px 180px;
   background-attachment: fixed;
   font-feature-settings: 'ss01', 'cv11';
 }
@@ -61,14 +61,74 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
 ::selection { background: rgb(var(--accent) / 0.24); }
 :focus-visible { outline: 2px solid rgb(var(--accent-strong) / 0.8); outline-offset: 2px; border-radius: 4px; }
 @layer components {
-  .card { @apply rounded-2xl border border-line/10 bg-surface/75 shadow-soft backdrop-blur-xl; }
+  .card { @apply rounded-2xl border border-line/15 bg-surface shadow-soft; }
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-muted; }
-  .hairline { @apply border-line/10; }
+  .hairline { @apply border-line/15; }
   .scroll-x { overflow-x: auto; scrollbar-width: thin; }
-  .premium-shell { background: linear-gradient(145deg, rgb(var(--surface) / 0.92), rgb(var(--elevated) / 0.72)); }
+  .premium-shell { background: linear-gradient(145deg, rgb(var(--surface)), rgb(var(--elevated))); }
   .reveal-ready { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
   .reveal-ready.is-visible { opacity: 1; transform: none; }
 }
+.islamic-pattern {
+  background-image: url('/patterns/islamic-mosaic.svg');
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+.ornamental-border {
+  position: relative;
+  pointer-events: none;
+}
+.ornamental-border::before {
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgb(var(--accent) / .55);
+  outline: 1px solid rgb(var(--accent) / .22);
+  outline-offset: 5px;
+  content: '';
+}
+.ornamental-border::after {
+  position: absolute;
+  inset: 8px;
+  background:
+    radial-gradient(circle at 8px 8px, rgb(var(--accent) / .9) 0 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) 8px, rgb(var(--accent) / .9) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 8px calc(100% - 8px), rgb(var(--accent) / .9) 0 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), rgb(var(--accent) / .9) 0 2px, transparent 2.5px);
+  content: '';
+}
+.manuscript-content-frame {
+  position: relative;
+  border: 1px solid rgb(var(--accent) / .42);
+  box-shadow: inset 0 0 0 4px rgb(var(--accent) / .07), inset 0 0 0 5px rgb(var(--accent) / .18);
+}
+.islamic-arch {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(var(--accent) / .55);
+  border-radius: 48% 48% 10px 10px / 24% 24% 10px 10px;
+  box-shadow: inset 0 0 0 7px rgb(var(--accent) / .08), inset 0 0 0 8px rgb(var(--accent) / .2);
+}
+.geometric-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: rgb(var(--accent));
+}
+.geometric-divider::before, .geometric-divider::after {
+  width: min(12vw, 72px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  content: '';
+}
+.geometric-divider::after { transform: rotate(180deg); }
+.geometric-divider > span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.gold-section-heading { color: rgb(var(--accent)); }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .safe-t { padding-top: env(safe-area-inset-top); }
 .keyboard-open nav[aria-label='Main'] { display: none; }

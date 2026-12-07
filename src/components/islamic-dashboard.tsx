@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import type { Hadith, QuranVerse } from '@/lib/types';
 import { formatTime, minutesNowIn } from '@/lib/dates.ts';
 import { useApp } from './data';
+import { ManuscriptContentFrame } from './islamic-design';
 import { Button, useToast } from './ui';
 
 type TemplateHabit = { name:string; description?:string; type:'checkbox'|'numeric'|'duration'; target?:number; unit?:string; category?:string; icon?:string; prayer_key?:'Fajr'|'Dhuhr'|'Asr'|'Maghrib'|'Isha'; reminder_enabled?:boolean };
@@ -108,15 +109,15 @@ export function IslamicDashboard({showTemplates}:{showTemplates:boolean}) {
   };
 
   return <div className="grid gap-6 lg:grid-cols-3">
-    <section className="card p-5 lg:col-span-3" aria-labelledby="ayah-heading">
+    <ManuscriptContentFrame className="card p-5 lg:col-span-3" aria-labelledby="ayah-heading">
       <p className="eyebrow">Ayah of the Day</p>
       {ayahError&&<p role="alert" className="mt-3 text-sm text-danger">{ayahError}</p>}
       {ayah&&<><h2 id="ayah-heading" className="serif mt-2 text-2xl">{ayah.surah_name} · {ayah.surah_number}:{ayah.ayah_number}</h2><p dir="rtl" className="mt-4 text-right font-serif text-2xl leading-10">{ayah.arabic}</p><p className="mt-3 text-sm leading-7">{ayah.translation}</p><p className="mt-3 text-xs text-muted">Translation: {ayah.translator} · <a className="underline underline-offset-2" href={ayah.source_url} target="_blank" rel="noreferrer">Source</a></p></>}
-    </section>
-    <section className="card p-5 lg:col-span-2" aria-labelledby="hadith-heading">
+    </ManuscriptContentFrame>
+    <ManuscriptContentFrame className="card p-5 lg:col-span-2" aria-labelledby="hadith-heading">
       <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">Hadith of the Day</p><h2 id="hadith-heading" className="serif mt-2 text-2xl">{(exploredHadith||hadith)?.book??'Loading guidance'}</h2></div><Button onClick={()=>loadHadith(true)} aria-label="Explore another Hadith"><RefreshCw className="h-4 w-4"/></Button></div>
       {(exploredHadith||hadith)&&<><p dir="rtl" className="mt-4 text-right font-serif text-2xl leading-10">{(exploredHadith||hadith)?.arabic}</p><p className="mt-3 text-sm leading-7">{(exploredHadith||hadith)?.english}</p><p className="mt-4 text-xs text-muted">{(exploredHadith||hadith)?.attribution}</p></>}
-    </section>
+    </ManuscriptContentFrame>
     <section className="card p-5" aria-labelledby="prayer-heading">
       <div className="flex items-center justify-between"><p id="prayer-heading" className="eyebrow">Prayer Times</p><span className="text-xs text-accent-strong">Automatic</span></div>
       {(prayerPreferencesLoading||prayerTimesLoading)&&<p role="status" className="mt-4 text-sm text-muted">Loading saved prayer location…</p>}
