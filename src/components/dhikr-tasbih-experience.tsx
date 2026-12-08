@@ -115,10 +115,10 @@ function ControlButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex ${night ? 'h-9 w-9' : 'h-10 w-10'} items-center justify-center rounded-full border transition focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`inline-flex items-center justify-center border transition focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
         night
-          ? 'border-white/15 bg-white/5 text-white/75 hover:border-amber-100/50 hover:bg-white/10 hover:text-amber-100'
-          : 'border-line/15 bg-elevated text-muted hover:border-accent/40 hover:text-fg'
+          ? 'h-14 w-[4.25rem] flex-col gap-1 rounded-xl border-amber-100/25 bg-amber-100/[0.07] text-amber-100/85 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_4px_14px_rgb(0_0_0/0.2)] hover:border-amber-100/60 hover:bg-amber-100/[0.13] hover:text-amber-50'
+          : 'h-10 w-10 rounded-full border-line/15 bg-elevated text-muted hover:border-accent/40 hover:text-fg'
       }`}
     >
       {children}
@@ -454,18 +454,22 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
     />
   );
   const renderControls = (night = false) => (
-    <div className={`flex items-center justify-center ${night ? 'gap-1' : 'gap-2 border-t border-line/10 pt-4'}`}>
+    <div className={`flex items-center justify-center ${night ? 'gap-2 sm:gap-3' : 'gap-2 border-t border-line/10 pt-4'}`}>
       <ControlButton night={night} label={complete ? 'Start a new session' : 'Reset counter'} disabled={!sessionReady || (!complete && count === 0)} onClick={handleReset}>
         <RotateCcw className="h-4 w-4" />
+        {night && <span className="text-[9px] uppercase tracking-wide">Reset</span>}
       </ControlButton>
       <ControlButton night={night} label="Undo last count" disabled={!sessionReady || count === 0} onClick={handleUndo}>
         <Undo2 className="h-4 w-4" />
+        {night && <span className="text-[9px] uppercase tracking-wide">Undo</span>}
       </ControlButton>
       <ControlButton night={night} label={vibrationSupported ? (vibrationEnabled ? 'Turn vibration off' : 'Turn vibration on') : 'Vibration unavailable in this browser'} pressed={vibrationEnabled} disabled={!vibrationSupported || !sessionReady} onClick={() => setVibrationEnabled((enabled) => !enabled)}>
         <Vibrate className="h-4 w-4" />
+        {night && <span className="text-[9px] uppercase tracking-wide">Vibrate</span>}
       </ControlButton>
       <ControlButton night={night} label={soundEnabled ? 'Turn sound off' : 'Turn sound on'} pressed={soundEnabled} disabled={!sessionReady} onClick={() => setSoundEnabled((enabled) => !enabled)}>
         {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+        {night && <span className="text-[9px] uppercase tracking-wide">Sound</span>}
       </ControlButton>
     </div>
   );
@@ -492,10 +496,9 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
               <ArrowLeft aria-hidden className="h-4 w-4" />
               Back to Dhikr
             </Link>
-            {renderControls(true)}
           </header>
 
-          <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center justify-between gap-1 py-2">
+          <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center justify-center gap-3 py-2 sm:gap-4">
             <section className="w-full shrink-0 text-center">
               {selected ? (
                 <>
@@ -523,6 +526,7 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
             <p aria-live="polite" className={`shrink-0 text-center text-xs ${complete ? 'animate-pulse text-amber-100' : 'text-white/55'}`}>
               {complete ? 'Recommended target reached. Continue if you wish.' : selected ? 'Tap once for each repetition.' : 'The counter will be ready when you choose a Dhikr.'}
             </p>
+            {renderControls(true)}
             {completionMessage}
           </div>
         </div>
