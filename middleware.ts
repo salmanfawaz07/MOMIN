@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED = ['/home', '/habits', '/insights', '/calendar', '/settings', '/onboarding', '/admin', '/deen', '/sunnah'];
+const PROTECTED = ['/home', '/habits', '/insights', '/calendar', '/settings', '/onboarding', '/admin', '/deen', '/sunnah', '/qibla', '/tasbih'];
 const GUEST_ONLY = ['/login', '/register', '/forgot-password'];
 
 export async function middleware(req: NextRequest) {

@@ -4,7 +4,6 @@ import webpush from 'web-push';
 import { fetchPrayerTimes, type PrayerName, type PrayerTimes } from '@/lib/prayer-times';
 import { todayIn, minutesNowIn, type YMD } from '@/lib/dates.ts';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { builtInAdhan } from '@/lib/adhan-audio';
 import { prayerReminderDueAt } from '@/lib/notification-schedule';
 
 type ScheduleRow = {
@@ -104,16 +103,15 @@ export async function POST(req: NextRequest) {
   let sent = 0, failed = 0, expired = 0;
   for (const pref of prefs ?? []) {
     const preferences = (pref.preferences ?? {}) as Record<string, any>;
-    const [profileResult, prayerResult, habitsResult, subsResult, prayerSettingsResult, adhanPreferencesResult] = await Promise.all([
+    const [profileResult, prayerResult, habitsResult, subsResult, prayerSettingsResult] = await Promise.all([
       sb.from('profiles').select('timezone').eq('id', pref.user_id).maybeSingle(),
       sb.from('prayer_preferences').select('latitude,longitude,location_name,timezone,calculation_method,asr_method,prayer_notifications').eq('user_id', pref.user_id).maybeSingle(),
       sb.from('habits').select('id,name,status,prayer_key').eq('user_id', pref.user_id).eq('status', 'active'),
       sb.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('user_id', pref.user_id).eq('active', true),
-      sb.from('salah_notification_settings').select('prayer_key,notifications_enabled,reminder_minutes,adhan_enabled,adhan_source,adhan_url').eq('user_id', pref.user_id),
-      sb.from('adhan_audio_preferences').select('default_source').eq('user_id', pref.user_id).maybeSingle(),
+      sb.from('salah_notification_settings').select('prayer_key,notifications_enabled,reminder_minutes').eq('user_id', pref.user_id),
     ]);
-    if (profileResult.error || prayerResult.error || habitsResult.error || subsResult.error || prayerSettingsResult.error || adhanPreferencesResult.error) {
-      console.error('[notifications] Could not load one or more user notification records', profileResult.error || prayerResult.error || habitsResult.error || subsResult.error || prayerSettingsResult.error || adhanPreferencesResult.error);
+    if (profileResult.error || prayerResult.error || habitsResult.error || subsResult.error || prayerSettingsResult.error) {
+      console.error('[notifications] Could not load one or more user notification records', profileResult.error || prayerResult.error || habitsResult.error || subsResult.error || prayerSettingsResult.error);
       failed++;
       continue;
     }
@@ -155,7 +153,7 @@ export async function POST(req: NextRequest) {
     const mutedHabits = new Set<string>(preferences.muted_habits ?? []);
     const mutedPrayers = new Set<string>(preferences.muted_prayers ?? []);
     const subscriptions = subsResult.data ?? [];
-    const send = async (subscription: (typeof subscriptions)[number], key: string, title: string, body: string, extra: Record<string, unknown> = {}) => {
+    const send = async (subscription: (typeof subscriptions)[number], key: string, title: string, body: string) => {
       const { error: claimError } = await sb.from('notification_deliveries').insert({
         user_id: pref.user_id,
         subscription_id: subscription.id,
@@ -170,7 +168,7 @@ export async function POST(req: NextRequest) {
       try {
         await webpush.sendNotification(
           { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
-          JSON.stringify({ title, body, tag: key, url: '/home', ...extra }),
+          JSON.stringify({ title, body, tag: key, url: '/home' }),
         );
         sent++;
       } catch (cause) {
@@ -198,29 +196,13 @@ export async function POST(req: NextRequest) {
       }
       if (prayerTimes) {
         const prayerSettings = new Map((prayerSettingsResult.data ?? []).map((row) => [row.prayer_key, row]));
-        const defaultAdhanSource = adhanPreferencesResult.data?.default_source ?? 'adhan-aqib-azeez';
         for (const prayerName of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as PrayerName[]) {
           const settings = prayerSettings.get(prayerName);
           const notificationsEnabled = settings?.notifications_enabled ?? prayerPrefs.prayer_notifications;
           const reminderMinutes = Number(settings?.reminder_minutes ?? 0);
           if (!notificationsEnabled || mutedPrayers.has(prayerName) || !prayerReminderDueAt(prayerTimes[prayerName], reminderMinutes, prayerMinutes)) continue;
-          let adhanUrl: string | null = null;
-          let adhanSource: string | null = null;
-          const adhanEnabled = settings?.adhan_enabled ?? true;
-          if (adhanEnabled) {
-            const resolvedSource = settings?.adhan_source && settings.adhan_source !== 'default' ? settings.adhan_source : defaultAdhanSource;
-            adhanSource = resolvedSource;
-            const builtIn = builtInAdhan(resolvedSource);
-            if (builtIn) adhanUrl = builtIn.src;
-          }
           for (const subscription of subscriptions) {
-            await send(subscription, `${prayerDate}:prayer:${prayerName}`, `${prayerName} Salah`, `It is time for ${prayerName} prayer in ${prayerTimezone}.`, {
-              prayer: prayerName,
-              adhanEnabled,
-              adhanSource,
-              adhanUrl,
-              userId: pref.user_id,
-            });
+            await send(subscription, `${prayerDate}:prayer:${prayerName}`, `${prayerName} Salah`, `It is time for ${prayerName} prayer in ${prayerTimezone}.`);
           }
         }
       }

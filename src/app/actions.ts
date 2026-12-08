@@ -898,6 +898,74 @@ export async function setDeenBookmark(entryId: string, bookmarked: boolean) {
   }, 60);
 }
 
+type DhikrTasbihSessionRow = {
+  id: string;
+  entry_id: string;
+  current_count: number;
+  target_count: number | null;
+  completed: boolean;
+  session_date: string;
+  completed_at: string | null;
+};
+
+const dhikrSessionFields = 'id,entry_id,current_count,target_count,completed,session_date,completed_at';
+
+async function activeDhikrSession(sb: Awaited<ReturnType<typeof createClient>>, userId: string, entryId: string) {
+  return check(await sb.from('dhikr_tasbih_sessions').select(dhikrSessionFields)
+    .eq('user_id', userId).eq('entry_id', entryId).eq('completed', false)
+    .order('created_at', { ascending: false }).limit(1).maybeSingle()) as DhikrTasbihSessionRow | null;
+}
+
+export async function beginDhikrSession(entryId: string, startFresh = false): Promise<ActionResult<DhikrTasbihSessionRow>> {
+  return guard(async ({ sb, userId, tz }) => {
+    const id = z.string().uuid().parse(entryId);
+    const fresh = z.boolean().parse(startFresh);
+    const entry = check(await sb.from('deen_entries').select('id,recommended_repetitions')
+      .eq('id', id).eq('content_type', 'dhikr').maybeSingle());
+    if (!entry) return fail('This Dhikr is no longer available.');
+
+    const latest = check(await sb.from('dhikr_tasbih_sessions').select(dhikrSessionFields)
+      .eq('user_id', userId).eq('entry_id', id)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()) as DhikrTasbihSessionRow | null;
+    if (latest && (!fresh || !latest.completed)) return latest;
+
+    const inserted = await sb.from('dhikr_tasbih_sessions').insert({
+      user_id: userId,
+      entry_id: id,
+      current_count: 0,
+      target_count: entry.recommended_repetitions ?? null,
+      session_date: todayIn(tz),
+    }).select(dhikrSessionFields).single();
+    if (inserted.error) {
+      if (inserted.error.code === '23505') {
+        const concurrentSession = await activeDhikrSession(sb, userId, id);
+        if (concurrentSession) return concurrentSession;
+      }
+      throw inserted.error;
+    }
+    return inserted.data as DhikrTasbihSessionRow;
+  }, 60);
+}
+
+export async function saveDhikrSessionCount(sessionId: string, count: number): Promise<ActionResult<DhikrTasbihSessionRow>> {
+  return guard(async ({ sb, userId }) => {
+    const id = z.string().uuid().parse(sessionId);
+    const nextCount = z.number().int().min(0).max(2147483647).parse(count);
+    const session = check(await sb.from('dhikr_tasbih_sessions')
+      .select('target_count,completed_at').eq('id', id).eq('user_id', userId).maybeSingle());
+    if (!session) return fail('This Dhikr session could not be found.');
+
+    const completed = session.target_count !== null && nextCount >= session.target_count;
+    const completedAt = completed ? session.completed_at ?? new Date().toISOString() : null;
+    return check(await sb.from('dhikr_tasbih_sessions').update({
+      current_count: nextCount,
+      completed,
+      completed_at: completedAt,
+      updated_at: new Date().toISOString(),
+    }).eq('id', id).eq('user_id', userId).select(dhikrSessionFields).single()) as DhikrTasbihSessionRow;
+  }, 600);
+}
+
 export async function saveSunnahCategory(raw: unknown) {
   return guard(async ({ sb }) => {
     await requireAdminPermission(sb, 'content.edit');

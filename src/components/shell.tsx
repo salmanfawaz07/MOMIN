@@ -9,7 +9,6 @@ import { useApp } from './data';
 import { Popover } from './ui';
 import { minutesNowIn, todayIn } from '@/lib/dates.ts';
 import { prayerTimeFor } from '@/lib/prayer-times';
-import { builtInAdhan } from '@/lib/adhan-audio';
 import { habitDayStates } from '@/lib/schedule.ts';
 import { cn, initials } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
@@ -44,66 +43,12 @@ function useReminders() {
   }, [habits, versionsBy, compsBy, today, now, profile, notif]);
 }
 
-function ForegroundAdhan() {
-  const { profile } = useApp();
-  const audio = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (!('serviceWorker' in navigator)) return;
-    const onMessage = (event: MessageEvent) => {
-      const message = event.data as {
-        type?: string;
-        payload?: { tag?: string; prayer?: string; adhanEnabled?: boolean; adhanSource?: string | null; adhanUrl?: string | null; userId?: string };
-      };
-      const payload = message.payload;
-      if (message.type !== 'MOMIN_PUSH_RECEIVED' || !payload?.tag || payload.userId !== profile.id) return;
-      const storageKey = `momin-notifications-fired:${profile.id}`;
-      try {
-        const persisted = JSON.parse(localStorage.getItem(storageKey) || '[]') as string[];
-        if (persisted.includes(payload.tag)) return;
-        persisted.push(payload.tag);
-        localStorage.setItem(storageKey, JSON.stringify(persisted.slice(-200)));
-      } catch (error) {
-        console.error('[notifications] Could not store a delivered notification key', error);
-        return;
-      }
-      if (!payload.prayer || !payload.adhanEnabled) return;
-      void (async () => {
-        let url = payload.adhanUrl ?? null;
-        if (!url && payload.adhanSource === 'user-upload') {
-          const supabase = createClient();
-          const { data, error } = await supabase.from('salah_notification_settings').select('adhan_url').eq('user_id', profile.id).eq('prayer_key', payload.prayer).maybeSingle();
-          if (error) throw error;
-          if (data?.adhan_url) {
-            const signed = await supabase.storage.from('adhan-audio').createSignedUrl(data.adhan_url, 3600);
-            if (signed.error) throw signed.error;
-            url = signed.data.signedUrl;
-          }
-        }
-        if (!url) return;
-        if (audio.current) audio.current.pause();
-        audio.current = new Audio(url);
-        await audio.current.play();
-      })().catch((error) => console.warn('[adhan] Browser did not allow foreground playback', error));
-    };
-    navigator.serviceWorker.addEventListener('message', onMessage);
-    return () => {
-      navigator.serviceWorker.removeEventListener('message', onMessage);
-      audio.current?.pause();
-      audio.current = null;
-    };
-  }, [profile.id]);
-
-  return null;
-}
-
 /** Fires browser notifications only when the user has enabled them AND granted permission. Works while MOMIN is open. */
 function ReminderNotifier() {
   const { notif, today, now, profile, habits, versionsBy, compsBy, prayerPreferences, prayerTimes, prayerTimezone } = useApp();
   const fired = useRef(new Set<string>());
   const pending = useRef(new Set<string>());
-  const [prayerSettings, setPrayerSettings] = useState<Record<string, { notifications_enabled: boolean; reminder_minutes: number; adhan_enabled: boolean; adhan_source: string; adhan_url: string | null }>>({});
-  const [defaultAdhan, setDefaultAdhan] = useState('adhan-aqib-azeez');
+  const [prayerSettings, setPrayerSettings] = useState<Record<string, { notifications_enabled: boolean; reminder_minutes: number }>>({});
   const [prayerSettingsLoaded, setPrayerSettingsLoaded] = useState(false);
   const [hasServerPush, setHasServerPush] = useState(false);
   const [pushChecked, setPushChecked] = useState(false);
@@ -113,23 +58,22 @@ function ReminderNotifier() {
     const load = () => {
       setPrayerSettingsLoaded(false);
       setPrayerSettings({});
-      setDefaultAdhan('adhan-aqib-azeez');
-      void Promise.all([
-        createClient().from('salah_notification_settings').select('prayer_key,notifications_enabled,reminder_minutes,adhan_enabled,adhan_source,adhan_url').eq('user_id', profile.id),
-        createClient().from('adhan_audio_preferences').select('default_source').eq('user_id', profile.id).maybeSingle(),
-      ]).then(([settingsResult, preferenceResult]) => {
+      void (async () => {
+        try {
+          const settingsResult = await createClient().from('salah_notification_settings')
+            .select('prayer_key,notifications_enabled,reminder_minutes').eq('user_id', profile.id);
           if (!active) return;
-          if (settingsResult.error || preferenceResult.error) console.error('[adhan] Could not load local prayer reminders', settingsResult.error || preferenceResult.error);
+          if (settingsResult.error) console.error('[notifications] Could not load local prayer reminders', settingsResult.error);
           else {
             setPrayerSettings(Object.fromEntries((settingsResult.data ?? []).map((row) => [row.prayer_key, row])));
-            setDefaultAdhan(preferenceResult.data?.default_source ?? 'adhan-aqib-azeez');
           }
           setPrayerSettingsLoaded(true);
-        }).catch((error) => {
+        } catch (error) {
           if (!active) return;
-          console.error('[adhan] Could not load local prayer reminders', error);
+          console.error('[notifications] Could not load local prayer reminders', error);
           setPrayerSettingsLoaded(true);
-        });
+        }
+      })();
     };
     load();
     window.addEventListener('momin-prayer-settings-changed', load);
@@ -188,7 +132,7 @@ function ReminderNotifier() {
     const storageKey = `momin-notifications-fired:${profile.id}`;
     let persisted: string[] = [];
     try { persisted = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { /* unavailable storage */ }
-    const fire = (key: string, body: string, adhanUrl?: string | null) => {
+    const fire = (key: string, body: string) => {
       if (fired.current.has(key) || pending.current.has(key) || persisted.includes(key)) return;
       pending.current.add(key);
       void (async () => {
@@ -201,10 +145,6 @@ function ReminderNotifier() {
           fired.current.add(key);
           persisted.push(key);
           localStorage.setItem(storageKey, JSON.stringify(persisted.slice(-200)));
-          if (adhanUrl) {
-            const audio = new Audio(adhanUrl);
-            void audio.play().catch((error) => console.warn('[adhan] Browser did not allow foreground playback', error));
-          }
         } catch (error) { console.error('[notifications] Could not show a local reminder', error); }
         finally { pending.current.delete(key); }
       })();
@@ -241,24 +181,14 @@ function ReminderNotifier() {
             const [hour, minute] = time.split(':').map(Number);
             const due = hour * 60 + minute - Number(setting?.reminder_minutes ?? 0);
             if (due < 0 || prayerMins < due || prayerMins - due > 2) continue;
-            let adhanUrl: string | null = null;
-            if (setting?.adhan_enabled ?? true) {
-              const adhanSource = setting?.adhan_source === 'default' || !setting?.adhan_source ? defaultAdhan : setting.adhan_source;
-              adhanUrl = builtInAdhan(adhanSource)?.src ?? null;
-              if (!adhanUrl && adhanSource === 'user-upload' && setting.adhan_url) {
-                const signed = await createClient().storage.from('adhan-audio').createSignedUrl(setting.adhan_url, 3600);
-                if (signed.error) console.error('[adhan] Could not sign the local Adhan recording', signed.error);
-                else adhanUrl = signed.data.signedUrl;
-              }
-            }
-            fire(`${prayerDate}:prayer:${prayer}`, `${prayer} Salah`, adhanUrl);
+            fire(`${prayerDate}:prayer:${prayer}`, `${prayer} Salah`);
           }
         } catch (error) {
           console.error('[notifications] Could not schedule a local prayer reminder', error);
         }
       })();
     }
-  }, [notif, today, now, profile, habits, versionsBy, compsBy, prayerPreferences, prayerTimes, prayerTimezone, prayerSettings, defaultAdhan, prayerSettingsLoaded, hasServerPush, pushChecked]);
+  }, [notif, today, now, profile, habits, versionsBy, compsBy, prayerPreferences, prayerTimes, prayerTimezone, prayerSettings, prayerSettingsLoaded, hasServerPush, pushChecked]);
   return null;
 }
 
@@ -271,7 +201,6 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={cn('authenticated-shell', path === '/home' && 'home-page-shell')}>
       <ReminderNotifier />
-      <ForegroundAdhan />
       <header className="safe-t sticky top-0 z-30 px-3 pt-4 sm:px-5">
         <div className="premium-shell mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-2xl border border-line/15 px-3 shadow-[0_14px_35px_rgb(0_0_0_/_.2)] sm:gap-6 sm:px-6 md:h-16">
           <Wordmark href="/home" className="text-lg" />

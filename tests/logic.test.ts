@@ -6,8 +6,9 @@ import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/a
 import { communityUsernameSchema, habitSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
-import { magneticHeadingToTrue, qiblaBearing } from '../src/lib/qibla.ts';
+import { compassHeadingFromAlpha, magneticHeadingToTrue, qiblaBearing, qiblaTurn, shortestAngleDelta } from '../src/lib/qibla.ts';
 import { prayerReminderDueAt } from '../src/lib/notification-schedule.ts';
+import { activeDhikrBead, dhikrProgressPercent, incrementDhikrCount, isDhikrTargetReached, resetDhikrCount, tasbihBeadPositions, undoDhikrCount } from '../src/lib/dhikr-tasbih.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
@@ -64,10 +65,40 @@ test('prayer and habit times can display in 12-hour format and sort by local tim
 test('Qibla bearing uses the great-circle direction and magnetic headings normalize to true north', () => {
   const karachiBearing = qiblaBearing(24.86, 67.01);
   assert.ok(karachiBearing > 260 && karachiBearing < 275);
+  assert.equal(compassHeadingFromAlpha(30), 330);
+  assert.equal(compassHeadingFromAlpha(30, 90), 60);
+  assert.equal(compassHeadingFromAlpha(Number.NaN), null);
+  assert.equal(shortestAngleDelta(359, 1), 2);
+  assert.deepEqual(qiblaTurn(350, 10), { direction: 'left', degrees: 20 });
+  assert.deepEqual(qiblaTurn(10, 350), { direction: 'right', degrees: 20 });
+  assert.deepEqual(qiblaTurn(180, 180), { direction: 'aligned', degrees: 0 });
   const trueHeading = magneticHeadingToTrue(359, 24.86, 67.01, new Date('2026-01-01T00:00:00Z'));
   assert.ok(trueHeading !== null && trueHeading >= 0 && trueHeading < 360);
   assert.equal(magneticHeadingToTrue(Number.NaN, 24.86, 67.01), null);
   assert.ok(qiblaBearing(-90, 0) >= 0 && qiblaBearing(-90, 0) < 360);
+});
+
+test('Dhikr Tasbih counts, undo, reset, target completion, and bead progression', () => {
+  const initial = { count: 0, target: 2 };
+  assert.equal(isDhikrTargetReached(initial), false);
+  assert.deepEqual(incrementDhikrCount(initial), { count: 1, target: 2 });
+  const targetReached = incrementDhikrCount({ count: 1, target: 2 });
+  assert.equal(isDhikrTargetReached(targetReached), true);
+  assert.equal(dhikrProgressPercent(targetReached), 100);
+  const continued = incrementDhikrCount(targetReached);
+  assert.deepEqual(continued, { count: 3, target: 2 });
+  assert.equal(isDhikrTargetReached(continued), true);
+  assert.equal(dhikrProgressPercent(continued), 100);
+  assert.deepEqual(undoDhikrCount(continued), { count: 2, target: 2 });
+  assert.deepEqual(undoDhikrCount(initial), { count: 0, target: 2 });
+  assert.deepEqual(resetDhikrCount(continued), initial);
+  assert.equal(activeDhikrBead(0, 33), 0);
+  assert.equal(activeDhikrBead(33, 33), 0);
+  assert.equal(activeDhikrBead(4, 0), -1);
+  const beads = tasbihBeadPositions(33);
+  assert.equal(beads.length, 33);
+  assert.ok(beads.every(({ x, y }) => x > 0 && x < 360 && y > 0 && y < 180));
+  assert.ok(beads[16].y > beads[0].y && beads[16].y > beads[32].y);
 });
 
 test('prayer reminder offsets schedule at the selected local time and reject invalid times', () => {

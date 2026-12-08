@@ -10,6 +10,22 @@ export function normalizeBearing(value: number) {
   return (value % 360 + 360) % 360;
 }
 
+export function compassHeadingFromAlpha(alpha: number, screenAngle = 0) {
+  if (![alpha, screenAngle].every(Number.isFinite)) return null;
+  return normalizeBearing(360 - alpha + screenAngle);
+}
+
+export function shortestAngleDelta(from: number, to: number) {
+  return normalizeBearing(to - from + 180) - 180;
+}
+
+export function qiblaTurn(bearing: number, heading: number) {
+  const clockwise = normalizeBearing(bearing - heading);
+  if (clockwise === 0) return { direction: 'aligned' as const, degrees: 0 };
+  if (clockwise <= 180) return { direction: 'right' as const, degrees: clockwise };
+  return { direction: 'left' as const, degrees: 360 - clockwise };
+}
+
 export function qiblaBearing(latitude: number, longitude: number) {
   const lat1 = toRadians(latitude);
   const lat2 = toRadians(KAABA.latitude);

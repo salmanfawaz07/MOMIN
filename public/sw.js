@@ -11,12 +11,7 @@ self.addEventListener('push', event => {
     tag: payload.tag || 'momin-reminder',
     data: { url: payload.url || '/home' },
   };
-  event.waitUntil(Promise.all([
-    self.registration.showNotification(title, options),
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
-      for (const client of clients) client.postMessage({ type: 'MOMIN_PUSH_RECEIVED', payload });
-    }),
-  ]));
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();

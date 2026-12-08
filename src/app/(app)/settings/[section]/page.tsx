@@ -210,7 +210,7 @@ function DateTime() {
 
 function Prayer() {
   const [location,setLocation]=useState('');
-  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Use your device location or search for a place. Prayer times use saved coordinates, timezone, calculation method, and Asr convention.</p><p className="mt-2 text-xs leading-5 text-muted">Compass access depends on your browser and device. Enable it from the Qibla card; some iOS browsers require permission after tapping. Without a compass heading, MOMIN shows the calculated bearing.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
+  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Use your device location or search for a place. Prayer times use saved coordinates, timezone, calculation method, and Asr convention.</p><p className="mt-2 text-xs leading-5 text-muted">Qibla Finder uses your saved location and live device compass. Some iOS browsers require motion permission after tapping Start live compass. Without a compass heading, MOMIN still shows the calculated bearing.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
 }
 
 function Notifications() {
