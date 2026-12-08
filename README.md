@@ -79,6 +79,7 @@ Community accounts are private until a user opts into a public profile in Commun
 
 ## Troubleshooting
 - **Login returns to the login page / "profile could not be loaded":** the account has no `profiles` row (it was created before the SQL ran). Run `0003_profile_repair_and_landing_copy.sql`; it backfills profiles and the app self-heals afterwards. Also confirm `.env.local` has the correct Supabase URL and anon key, and restart `npm run dev` after editing it.
+- **`/admin` redirects to `/home`:** admin access requires an active `admin_memberships` row. Migration `0014_deen_cms.sql` backfills profiles already marked `role = 'admin'`; the app also repairs a missing membership for such a legacy admin when `SUPABASE_SERVICE_ROLE_KEY` is configured. To make the first admin after migration, run both SQL statements in Setup step 5. Confirm Vercel uses the same Supabase project as the app and deploys the current code.
 - **Landing page shows only "01":** run migration 0003 (adds starting text) or write your own at `/admin/content`.
 - **See the app populated:** optionally run `supabase/seed_demo.sql` once (replace the email) for sample habits and 60 days of history.
 - **SQL errors like `type "user_role" already exists` or `column profiles.email does not exist`:** the project already contains an older, different schema. If it holds nothing you need, paste all of `supabase/setup_all.sql` into the SQL editor and run it once (it wipes the `public` schema first, then installs MOMIN's tables, RLS and profile repair). Then sign in again.

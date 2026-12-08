@@ -37,11 +37,17 @@ const mediaSchema = z.object({
 });
 
 async function findAuthUserByEmail(service: ReturnType<typeof createAdminClient>, email: string) {
+  const { data: profiles, error: profileError } = await service.from('profiles')
+    .select('id').eq('email', email).limit(2);
+  if (profileError) return { user: null, error: profileError };
+  if (profiles.length > 1) return { user: null, error: new Error('Multiple profiles use this email address.') };
+  if (profiles[0]) return { user: { id: profiles[0].id }, error: null };
+
   const perPage = 1000;
   for (let page = 1; ; page += 1) {
     const { data, error } = await service.auth.admin.listUsers({ page, perPage });
     if (error) return { user: null, error };
-    const user = data.users.find((candidate) => candidate.email?.toLowerCase() === email);
+    const user = data.users.find((candidate) => candidate.email?.trim().toLowerCase() === email);
     if (user) return { user, error: null };
     if (data.users.length < perPage) return { user: null, error: null };
   }
@@ -59,6 +65,45 @@ async function authorizeSuperAdmin() {
   }
   if (allowed !== true) return { ok: false, error: 'Not authorised.' } as const;
   return { ok: true, sb, user } as const;
+}
+
+type SuperAdminAuthorization = Extract<Awaited<ReturnType<typeof authorizeSuperAdmin>>, { ok: true }>;
+
+async function addExistingAdmin(
+  service: ReturnType<typeof createAdminClient>,
+  auth: SuperAdminAuthorization,
+  userId: string,
+  role: z.infer<typeof adminRoleSchema>,
+): Promise<ActionResult<{ status: 'added' }>> {
+  const { data: profile, error: profileLookupError } = await service.from('profiles')
+    .select('role').eq('id', userId).maybeSingle();
+  if (profileLookupError) {
+    console.error('[admin-invite-profile-lookup]', profileLookupError);
+    return { ok: false, error: 'Could not load this account profile.' };
+  }
+  if (!profile) return { ok: false, error: 'This account has no profile yet. Ask the user to sign in once, then try again.' };
+
+  const { error: profileError } = await service.from('profiles').update({ role: 'admin' }).eq('id', userId);
+  if (profileError) {
+    console.error('[admin-invite-profile]', profileError);
+    return { ok: false, error: 'Could not prepare this account for administrator access.' };
+  }
+  const { error: membershipError } = await auth.sb.from('admin_memberships').upsert({
+    user_id: userId,
+    role,
+    is_active: true,
+    invited_by: auth.user.id,
+  }, { onConflict: 'user_id' });
+  if (membershipError) {
+    console.error('[admin-invite-membership]', membershipError);
+    const { error: restoreError } = await service.from('profiles').update({ role: profile.role }).eq('id', userId);
+    if (restoreError) console.error('[admin-invite-profile-restore]', restoreError);
+    return { ok: false, error: 'Could not grant administrator access to this account.' };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/administrators');
+  return { ok: true, data: { status: 'added' } };
 }
 
 async function authorizeContentEditor() {
@@ -308,36 +353,7 @@ export async function inviteAdmin(raw: unknown): Promise<ActionResult<{ status: 
   }
 
   if (existing.user) {
-    const userId = existing.user.id;
-    const { data: profile, error: profileLookupError } = await service.from('profiles')
-      .select('role').eq('id', userId).maybeSingle();
-    if (profileLookupError) {
-      console.error('[admin-invite-profile-lookup]', profileLookupError);
-      return { ok: false, error: 'Could not load this account profile.' };
-    }
-    if (!profile) return { ok: false, error: 'This account has no profile yet. Ask the user to sign in once, then try again.' };
-
-    const { error: profileError } = await service.from('profiles').update({ role: 'admin' }).eq('id', userId);
-    if (profileError) {
-      console.error('[admin-invite-profile]', profileError);
-      return { ok: false, error: 'Could not prepare this account for administrator access.' };
-    }
-    const { error: membershipError } = await auth.sb.from('admin_memberships').upsert({
-      user_id: userId,
-      role: parsed.data.role,
-      is_active: true,
-      invited_by: auth.user.id,
-    }, { onConflict: 'user_id' });
-    if (membershipError) {
-      console.error('[admin-invite-membership]', membershipError);
-      const { error: restoreError } = await service.from('profiles').update({ role: profile.role }).eq('id', userId);
-      if (restoreError) console.error('[admin-invite-profile-restore]', restoreError);
-      return { ok: false, error: 'Could not grant administrator access to this account.' };
-    }
-
-    revalidatePath('/admin');
-    revalidatePath('/admin/administrators');
-    return { ok: true, data: { status: 'added' } };
+    return addExistingAdmin(service, auth, existing.user.id, parsed.data.role);
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '');
@@ -346,7 +362,15 @@ export async function inviteAdmin(raw: unknown): Promise<ActionResult<{ status: 
   });
   if (error || !data.user) {
     if (error) console.error('[admin-invite]', error);
-    return { ok: false, error: 'Could not invite this account. Check whether the email is already registered and try again.' };
+    const raced = await findAuthUserByEmail(service, parsed.data.email);
+    if (raced.error) {
+      console.error('[admin-invite-user-lookup-retry]', raced.error);
+      return { ok: false, error: 'The invite failed, and the account could not be checked. Please retry or inspect the server logs.' };
+    }
+    if (raced.user) return addExistingAdmin(service, auth, raced.user.id, parsed.data.role);
+    return { ok: false, error: error
+      ? `Could not send invitation: ${error.message}`
+      : 'Supabase did not return an invitation account.' };
   }
 
   const userId = data.user.id;
