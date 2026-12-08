@@ -56,6 +56,15 @@ export default function ProfilePage(){
     ?new Intl.DateTimeFormat(undefined,{year:'numeric',month:'long',day:'numeric'}).format(new Date(profile.account_created_at))
     :'';
   const badges=achievements.filter(a=>earned.has(a.key)).slice(0,4);
+  const shareAchievement=async(achievement:Achievement)=>{
+    const text=`I unlocked "${achievement.title}" in MOMIN.`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('ok','Achievement text copied');
+    } catch {
+      // User cancelled sharing or the browser denied it.
+    }
+  };
   return <div className="mx-auto max-w-3xl animate-rise space-y-5">
     <header className="card flex items-center gap-4 p-5 sm:p-6">
       <Avatar size={64}/>
@@ -69,7 +78,7 @@ export default function ProfilePage(){
 
     <section className="card p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Milestones</p><h2 className="serif mt-1 text-2xl">Achievements</h2></div><Link href="/settings/achievements" className="flex items-center gap-1 text-sm text-accent-strong hover:underline">View all <ChevronRight className="h-4 w-4"/></Link></div>
-      {badges.length===0?<p className="mt-4 text-sm text-muted">Your earned milestones will appear here as you progress.</p>:<ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{badges.map(b=><li key={b.key} className="rounded-md border border-accent-strong/20 bg-accent-strong/5 p-3"><Award className="h-4 w-4 text-accent-strong"/><p className="mt-2 text-sm font-medium">{b.title}</p><p className="mt-1 text-xs text-muted">{b.description}</p></li>)}</ul>}
+      {badges.length===0?<p className="mt-4 text-sm text-muted">Your earned milestones will appear here as you progress.</p>:<ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{badges.map(b=><li key={b.key} className="rounded-md border border-accent-strong/20 bg-accent-strong/5 p-3"><Award className="h-4 w-4 text-accent-strong"/><p className="mt-2 text-sm font-medium">{b.title}</p><p className="mt-1 text-xs text-muted">{b.description}</p><button type="button" onClick={()=>void shareAchievement(b)} className="mt-3 text-[11px] font-medium text-accent-strong underline underline-offset-2">Share achievement</button></li>)}</ul>}
     </section>
 
     <section aria-label="Profile settings" className="card divide-y divide-line/10 px-4">

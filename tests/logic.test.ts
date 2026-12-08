@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn } from '../src/lib/dates.ts';
-import { aggregateDays, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion } from '../src/lib/schedule.ts';
+import { aggregateDays, dailyWorshipStreak, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion, type WorshipCompletion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
 import { communityUsernameSchema, habitSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
+import { magneticHeadingToTrue, qiblaBearing } from '../src/lib/qibla.ts';
+import { prayerReminderDueAt } from '../src/lib/notification-schedule.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
@@ -57,6 +59,26 @@ test('prayer and habit times can display in 12-hour format and sort by local tim
   assert.equal(minutesOfTime('05:10'), 310);
   assert.equal(minutesOfTime('18:45'), 1125);
   assert.equal(minutesOfTime(null), null);
+});
+
+test('Qibla bearing uses the great-circle direction and magnetic headings normalize to true north', () => {
+  const karachiBearing = qiblaBearing(24.86, 67.01);
+  assert.ok(karachiBearing > 260 && karachiBearing < 275);
+  const trueHeading = magneticHeadingToTrue(359, 24.86, 67.01, new Date('2026-01-01T00:00:00Z'));
+  assert.ok(trueHeading !== null && trueHeading >= 0 && trueHeading < 360);
+  assert.equal(magneticHeadingToTrue(Number.NaN, 24.86, 67.01), null);
+  assert.ok(qiblaBearing(-90, 0) >= 0 && qiblaBearing(-90, 0) < 360);
+});
+
+test('prayer reminder offsets schedule at the selected local time and reject invalid times', () => {
+  assert.equal(prayerReminderDueAt('05:00', 0, 300), true);
+  assert.equal(prayerReminderDueAt('05:00', 5, 295), true);
+  assert.equal(prayerReminderDueAt('05:00', 10, 290), true);
+  assert.equal(prayerReminderDueAt('05:00', 15, 285), true);
+  assert.equal(prayerReminderDueAt('05:00', 15, 284), false);
+  assert.equal(prayerReminderDueAt('05:00', 15, 288), false);
+  assert.equal(prayerReminderDueAt('invalid', 5, 295), false);
+  assert.equal(prayerReminderDueAt('05:00', -1, 295), false);
 });
 
 test('prayer times use the saved local date, method, madhab and IANA timezone metadata', async () => {
@@ -209,4 +231,19 @@ test('overall streak', () => {
   assert.deepEqual(overallStreaks(days.slice(0, 7), '2026-11-26'), { current: 3, longest: 3 });
   const withToday = [...days.slice(3, 7), mk('2026-11-27', 1, 0, 0, 1)];
   assert.equal(overallStreaks(withToday, '2026-11-27').current, 3);
+});
+
+test('daily worship streak needs all five prayers and at least one habit each day', () => {
+  const completedDay = (date: string): WorshipCompletion[] => [
+    { local_date: date, status: 'completed', prayer_key: null },
+    ...['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((prayer) => ({ local_date: date, status: 'completed' as const, prayer_key: prayer })),
+  ];
+  const previousDays = ['2026-12-01', '2026-12-02', '2026-12-03'].flatMap(completedDay);
+  const missedDay = [
+    { local_date: '2026-12-04', status: 'completed' as const, prayer_key: null },
+    ...['Fajr', 'Dhuhr', 'Asr', 'Maghrib'].map((prayer) => ({ local_date: '2026-12-04', status: 'completed' as const, prayer_key: prayer })),
+  ];
+  assert.deepEqual(dailyWorshipStreak([...previousDays, ...missedDay], '2026-12-05'), { current: 0, longest: 3 });
+  assert.deepEqual(dailyWorshipStreak([...previousDays, ...completedDay('2026-12-05')], '2026-12-05'), { current: 1, longest: 3 });
+  assert.deepEqual(dailyWorshipStreak(previousDays, '2026-12-04'), { current: 3, longest: 3 });
 });

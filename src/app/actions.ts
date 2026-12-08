@@ -177,7 +177,7 @@ export async function setCompletion(raw: CompletionInput): Promise<ActionResult<
     const i = completionSchema.parse(raw);
     if (i.date > todayIn(tz)) return fail('Future dates cannot be recorded.');
     if (i.date < '2000-01-01') return fail('Date is out of range.');
-    const h = check(await sb.from('habits').select('id, habit_type, target_value, threshold').eq('id', i.habit_id).eq('user_id', userId).maybeSingle());
+    const h = check(await sb.from('habits').select('id, habit_type, target_value, threshold, prayer_key').eq('id', i.habit_id).eq('user_id', userId).maybeSingle());
     if (!h) return fail('Habit not found');
     const first = check(await sb.from('habit_schedules').select('start_date').eq('habit_id', h.id).order('start_date', { ascending: true }).limit(1).maybeSingle());
     if (first && i.date < first.start_date) return fail('That date is before the habit started.');
@@ -196,14 +196,45 @@ export async function setCompletion(raw: CompletionInput): Promise<ActionResult<
 
     // Validate achievements only from stored server completion records.
     const completions = check(await sb.from('habit_completions').select('habit_id, local_date, status').eq('user_id', userId));
-    const completedCount = (completions ?? []).filter((c: {status:string}) => c.status === 'completed').length;
+    const prayerHabits = check(await sb.from('habits').select('id,prayer_key').eq('user_id', userId).not('prayer_key','is',null));
+    const prayerHabitIds = new Set((prayerHabits ?? []).map((p: {id:string}) => p.id));
+    const completedPrayerRecords = (completions ?? []).filter((c: {habit_id:string;status:string}) => c.status === 'completed' && prayerHabitIds.has(c.habit_id));
+    const { data: achievementDefinitions, error: achievementDefinitionsError } = await sb.from('achievements').select('key');
+    if (achievementDefinitionsError) console.error('[completion achievements]', achievementDefinitionsError);
+    const availableAchievementKeys = new Set((achievementDefinitions ?? []).map((achievement: { key: string }) => achievement.key));
     const unlock = async (key: string) => {
+      if (!availableAchievementKeys.has(key)) return;
       check(await sb.from('user_achievements').upsert({ user_id: userId, achievement_key: key }, { onConflict: 'user_id,achievement_key', ignoreDuplicates: true }));
     };
-    if (completedCount >= 1) await unlock('first-step');
-    if (completedCount >= 100) await unlock('consistent');
+    if (h.prayer_key || completedPrayerRecords.length >= 1) await unlock('first-salah');
+    const prayerByDate = new Map<string,Set<string>>();
+    for (const c of completedPrayerRecords as Array<{habit_id:string;local_date:string}>) {
+      const dates = prayerByDate.get(c.local_date) ?? new Set<string>();
+      dates.add(c.habit_id);
+      prayerByDate.set(c.local_date,dates);
+    }
+    if ([...prayerByDate.values()].some((ids)=>ids.size>=5)) await unlock('five-prayers');
+    const habitCompletedCount = (completions ?? []).filter((c: {habit_id:string;status:string}) => c.status === 'completed' && !prayerHabitIds.has(c.habit_id)).length;
+    if (habitCompletedCount >= 10) await unlock('habit-builder');
+    if (habitCompletedCount >= 30) await unlock('habit-master');
+    const completeSalahDates=[...prayerByDate.entries()].filter(([,ids])=>ids.size>=5).map(([date])=>date).sort();
+    let salahRun=0, previousSalah='';
+    for (const date of completeSalahDates) {
+      if (previousSalah) {
+        const a=new Date(`${previousSalah}T00:00:00Z`);
+        const b=new Date(`${date}T00:00:00Z`);
+        salahRun=(b.getTime()-a.getTime())===86_400_000?salahRun+1:1;
+      } else salahRun=1;
+      previousSalah=date;
+    }
+    if (salahRun>=3) await unlock('salah-3-day');
+    if (salahRun>=7) await unlock('salah-7-day');
+    if (salahRun>=30) await unlock('salah-30-day');
+    if (salahRun>=100) await unlock('salah-100-day');
+    if (habitCompletedCount >= 1) await unlock('first-step');
+    if (habitCompletedCount >= 100) await unlock('consistent');
     const byHabit = new Map<string, Set<string>>();
-    for (const c of completions ?? []) if (c.status === 'completed') {
+    for (const c of completions ?? []) if (c.status === 'completed' && !prayerHabitIds.has(c.habit_id)) {
       const dates = byHabit.get(c.habit_id) ?? new Set<string>(); dates.add(c.local_date); byHabit.set(c.habit_id, dates);
     }
     let longest = 0;

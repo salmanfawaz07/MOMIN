@@ -34,6 +34,42 @@ export interface CompletionLite {
   numeric_value?: number | null;
   duration_seconds?: number | null;
 }
+export interface WorshipCompletion extends Pick<CompletionLite, 'local_date' | 'status'> {
+  prayer_key: string | null;
+}
+
+const DAILY_PRAYERS = new Set(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
+
+export function dailyWorshipStreak(completions: WorshipCompletion[], today: YMD): { current: number; longest: number } {
+  const byDate = new Map<YMD, { prayers: Set<string>; habit: boolean }>();
+  for (const completion of completions) {
+    if (completion.status !== 'completed') continue;
+    const day = byDate.get(completion.local_date) ?? { prayers: new Set<string>(), habit: false };
+    if (completion.prayer_key && DAILY_PRAYERS.has(completion.prayer_key)) day.prayers.add(completion.prayer_key);
+    else if (!completion.prayer_key) day.habit = true;
+    byDate.set(completion.local_date, day);
+  }
+  const qualifies = (date: YMD) => {
+    const day = byDate.get(date);
+    return !!day?.habit && [...DAILY_PRAYERS].every((prayer) => day.prayers.has(prayer));
+  };
+  const completedDays = [...byDate.keys()].filter(qualifies).sort();
+  let longest = 0;
+  let run = 0;
+  let previous: YMD | null = null;
+  for (const date of completedDays) {
+    run = previous && diffDays(date, previous) === 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    previous = date;
+  }
+  let current = 0;
+  let date = qualifies(today) ? today : addDays(today, -1);
+  while (qualifies(date)) {
+    current++;
+    date = addDays(date, -1);
+  }
+  return { current, longest };
+}
 /** completed / partial / missed come from records; pending = scheduled today, open; upcoming = future; none = not scheduled */
 export type DayState = 'completed' | 'partial' | 'missed' | 'pending' | 'upcoming' | 'none';
 export interface DayCell { date: YMD; state: DayState; completion?: CompletionLite }

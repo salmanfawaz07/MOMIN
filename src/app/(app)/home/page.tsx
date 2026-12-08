@@ -7,16 +7,19 @@ import { HabitFormDialog } from '@/components/habit-form';
 import { HabitRow } from '@/components/habit-controls';
 import { Button, ConfirmDialog, EmptyState, ErrorState, ProgressRing, Skeleton, useToast } from '@/components/ui';
 import { addDays, hijriDateIn, longDate, startOfWeek, WEEKDAY_SHORT, dow } from '@/lib/dates.ts';
-import { habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
+import { dailyWorshipStreak, habitDayStates, weeklyDone, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { IslamicDashboard } from '@/components/islamic-dashboard';
+import { SalahSection } from '@/components/salah-section';
+import { QiblaCard } from '@/components/qibla-card';
 import { minutesOfTime, prayerTimeFor } from '@/lib/prayer-times';
 
 export default function HomePage() {
-  const { profile, habits, versionsBy, compsBy, today, now, loading, error, reload, history, overall, latest, fmtDate, prayerTimes } = useApp();
+  const { profile, habits, versionsBy, compsBy, today, now, loading, error, reload, history, latest, fmtDate, prayerTimes } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [selectedSection, setSelectedSection] = useState<'salah' | 'habits'>('salah');
   const [deleting, setDeleting] = useState<Habit | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const toast = useToast();
@@ -35,6 +38,7 @@ export default function HomePage() {
   const items = useMemo(() => {
     const out: { habit: Habit; cell: DayCell; weekly: { done: number; target: number } | null }[] = [];
     for (const h of habits) {
+      if (h.prayer_key) continue;
       const vs = versionsBy.get(h.id) ?? [];
       const comps = compsBy.get(h.id) ?? new Map();
       const cell = habitDayStates(vs, comps, today, today, today, profile.week_start)[0];
@@ -51,8 +55,26 @@ export default function HomePage() {
     });
   }, [habits, versionsBy, compsBy, today, profile.week_start, latest, prayerTimes]);
 
-  const total = items.length;
-  const completed = items.filter((i) => i.cell.state === 'completed').length;
+  const salahHabits = useMemo(() => habits.filter((habit) => !!habit.prayer_key), [habits]);
+  const salahCompleted = useMemo(() => salahHabits.filter((habit) => {
+    const cell = habitDayStates(versionsBy.get(habit.id) ?? [], compsBy.get(habit.id) ?? new Map(), today, today, today, profile.week_start)[0];
+    return cell.state === 'completed';
+  }).length, [salahHabits, versionsBy, compsBy, today, profile.week_start]);
+  const worshipStreak = useMemo(() => {
+    const prayerKeys = new Map(habits.map((habit) => [habit.id, habit.prayer_key]));
+    const records = [...compsBy.entries()].flatMap(([habitId, completions]) =>
+      [...completions.values()].map((completion) => ({
+        local_date: completion.local_date,
+        status: completion.status,
+        prayer_key: prayerKeys.get(habitId) ?? null,
+      })),
+    );
+    return dailyWorshipStreak(records, today);
+  }, [habits, compsBy, today]);
+  const habitTotal = items.length;
+  const habitCompleted = items.filter((i) => i.cell.state === 'completed').length;
+  const total = 5 + habitTotal;
+  const completed = salahCompleted + habitCompleted;
   const partial = items.filter((i) => i.cell.state === 'partial').length;
   const remaining = total - completed;
   const ratio = total ? completed / total : 0;
@@ -74,7 +96,7 @@ export default function HomePage() {
           {hijri && <p className="mt-1 text-sm font-medium text-accent-strong" aria-label={`Islamic date ${hijri.day} ${hijri.monthName} ${hijri.year} AH`}>
             {hijri.day} {hijri.monthName} {hijri.year} AH
           </p>}
-          <h1 className="serif mt-1.5 text-4xl sm:text-5xl"><span className="text-muted/60">Good to see you,</span> {profile.display_name}</h1>
+          <h1 className="serif mt-1.5 text-4xl sm:text-5xl"><span className="text-muted/60">Assalamu Alaikum,</span> {profile.display_name}</h1>
         </div>
         <Button variant="primary" onClick={() => openForm(null)}><Plus className="h-4 w-4" aria-hidden />Add habit</Button>
       </div>
@@ -84,35 +106,60 @@ export default function HomePage() {
         <div className="grid gap-6 lg:grid-cols-3"><Skeleton className="h-44 lg:col-span-2" /><Skeleton className="h-44" /><Skeleton className="h-72 lg:col-span-2" /><Skeleton className="h-72" /></div>
       ) : (
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          <section aria-label="Daily progress" className="card min-w-0 grid grid-cols-1 gap-5 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8 sm:p-6 lg:col-span-2">
-            <div className="justify-self-center sm:justify-self-start">
-              <ProgressRing value={ratio} size={120} stroke={7}><span className="serif text-4xl tabular-nums">{Math.round(ratio * 100)}<span className="text-lg text-muted">%</span></span></ProgressRing>
+          <section aria-label="Daily progress" className="card min-w-0 p-4 sm:p-5 lg:col-span-2">
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 sm:gap-6">
+              <ProgressRing value={ratio} size={96} stroke={7}><span className="serif text-3xl tabular-nums">{Math.round(ratio * 100)}<span className="text-base text-muted">%</span></span></ProgressRing>
+              <div className="min-w-0 space-y-4">
+                <p className="text-xs text-muted">{total} Total Tasks · 5 Salah · {habitTotal} Habits</p>
+                <dl className="grid min-w-0 grid-cols-3 gap-2 text-left sm:gap-4">
+                  {[['Completed', completed], ['Remaining', remaining], ['Scheduled', total]].map(([k, v]) => (
+                    <div key={k as string} className="min-w-0"><dd className="serif text-2xl tabular-nums sm:text-3xl">{v}</dd><dt className="eyebrow mt-1 text-[9px] sm:text-[11px]">{k}</dt></div>
+                  ))}
+                </dl>
+                {partial > 0 && <p className="text-xs text-muted">{partial} partially completed</p>}
+              </div>
             </div>
-            <dl className="grid min-w-0 grid-cols-3 gap-2 text-center sm:gap-4 sm:text-left">
-              {[['Completed', completed], ['Remaining', remaining], ['Scheduled', total]].map(([k, v]) => (
-                <div key={k as string} className="min-w-0"><dd className="serif text-3xl tabular-nums sm:text-4xl">{v}</dd><dt className="eyebrow mt-1 text-[9px] sm:text-[11px]">{k}</dt></div>
-              ))}
-            </dl>
-            {partial > 0 && <p className="basis-full text-xs text-muted">{partial} partially completed</p>}
           </section>
 
           <section aria-label="Current streak" className="card min-w-0 p-6">
             <div className="flex items-center gap-2 text-muted"><Flame className="h-4 w-4 text-accent-strong" aria-hidden /><span className="eyebrow">Current streak</span></div>
-            <p className="serif mt-3 text-5xl tabular-nums text-accent-strong">{overall.current}<span className="ml-2 text-base text-muted">{overall.current === 1 ? 'day' : 'days'}</span></p>
-            <p className="mt-2 text-xs text-muted">Longest {overall.longest} {overall.longest === 1 ? 'day' : 'days'}</p>
+            <p className="serif mt-3 text-5xl tabular-nums text-accent-strong">{worshipStreak.current}<span className="ml-2 text-base text-muted">{worshipStreak.current === 1 ? 'day' : 'days'}</span></p>
+            <p className="mt-2 text-xs text-muted">Longest {worshipStreak.longest} {worshipStreak.longest === 1 ? 'day' : 'days'}</p>
+            <p className="mt-2 text-xs text-muted">Complete all five Salah and at least one habit daily.</p>
           </section>
 
-          <section aria-label="Today's habits" className="min-w-0 space-y-3 lg:col-span-2">
-            {habits.length === 0 ? (
-              <EmptyState title="No habits yet" action={<Button variant="primary" onClick={() => openForm(null)}>Add habit</Button>} />
-            ) : total === 0 ? (
-              <EmptyState title="Nothing scheduled today" />
+          <div className="min-w-0 space-y-5 lg:col-span-2">
+            <div role="group" aria-label="Daily dashboard section" className="grid grid-cols-2 gap-1 rounded-xl border border-line/10 bg-surface/65 p-1 shadow-soft">
+              <button type="button" id="salah-tab" aria-pressed={selectedSection === 'salah'} onClick={() => setSelectedSection('salah')}
+                className={cn('rounded-lg border px-3 py-3 text-center font-medium transition', selectedSection === 'salah' ? 'border-accent-strong/30 bg-surface text-accent-strong' : 'border-transparent bg-surface/65 text-muted hover:text-fg')}>
+                Daily Salah
+              </button>
+              <button type="button" id="habits-tab" aria-pressed={selectedSection === 'habits'} onClick={() => setSelectedSection('habits')}
+                className={cn('rounded-lg border px-3 py-3 text-center font-medium transition', selectedSection === 'habits' ? 'border-accent-strong/30 bg-surface text-accent-strong' : 'border-transparent bg-surface/65 text-muted hover:text-fg')}>
+                My Daily Habits
+              </button>
+            </div>
+            {selectedSection === 'salah' ? (
+              <div id="salah-panel" aria-labelledby="salah-tab"><SalahSection /></div>
             ) : (
-              <ul className="space-y-2.5">{items.map((i) => <HabitRow key={i.habit.id} habit={i.habit} date={today} cell={i.cell} weekly={i.weekly} onEdit={(h) => openForm(h.id)} onDelete={setDeleting} />)}</ul>
+              <section id="habits-panel" aria-labelledby="habits-tab" className="min-w-0 space-y-3">
+                <div>
+                  <h2 className="serif text-2xl">My Daily Habits</h2>
+                  <p className="mt-1 text-sm text-muted">Small consistent actions create meaningful change.</p>
+                </div>
+                {habits.filter((habit) => !habit.prayer_key).length === 0 ? (
+                  <EmptyState title="No habits yet" action={<Button variant="primary" onClick={() => openForm(null)}>Add habit</Button>} />
+                ) : habitTotal === 0 ? (
+                  <EmptyState title="Nothing scheduled today" />
+                ) : (
+                  <ul className="space-y-2.5">{items.map((i) => <HabitRow key={i.habit.id} habit={i.habit} date={today} cell={i.cell} weekly={i.weekly} onEdit={(h) => openForm(h.id)} onDelete={setDeleting} />)}</ul>
+                )}
+              </section>
             )}
-          </section>
+          </div>
 
           <div className="min-w-0 space-y-6">
+            <QiblaCard />
             <section aria-label="This week" className="card min-w-0 p-5">
               <h2 className="eyebrow mb-4">This week</h2>
               <ol className="grid min-w-0 grid-cols-7 gap-1.5">

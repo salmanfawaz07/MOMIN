@@ -3,7 +3,8 @@ import { Capacitor } from '@capacitor/core';
 import Link from 'next/link';
 import { notFound, useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { saveNotificationPrefs, savePushSubscription, setAvatar, updateCommunityProfile, updatePreferences } from '@/app/actions';
+import { saveNotificationPrefs, setAvatar, updateCommunityProfile, updatePreferences } from '@/app/actions';
+import { registerPushSubscription } from '@/lib/push-client';
 import { useApp } from '@/components/data';
 import { Avatar } from '@/components/shell';
 import { PasswordInput, siteUrl } from '@/components/auth-bits';
@@ -157,24 +158,40 @@ function Appearance() {
 
 function Achievements() {
   const [definitions,setDefinitions]=useState<any[]>([]);
-  const [earned,setEarned]=useState<Set<string>>(new Set());
+  const [earned,setEarned]=useState<Map<string,any>>(new Map());
   useEffect(()=>{
     (async()=>{
       const sb=createClient();
       const [a,u]=await Promise.all([
-        sb.from('achievements').select('*').order('threshold'),
-        sb.from('user_achievements').select('achievement_key,earned_at'),
+        sb.from('achievements').select('*').eq('active',true).order('category').order('threshold'),
+        sb.from('user_achievements').select('achievement_key,earned_at,progress'),
       ]);
       setDefinitions(a.data??[]);
-      setEarned(new Set((u.data??[]).map((x:any)=>x.achievement_key)));
+      setEarned(new Map((u.data??[]).map((x:any)=>[x.achievement_key,x])));
     })();
   },[]);
-  return <Panel><div className="grid gap-3 sm:grid-cols-2">{definitions.map(a=>{
-    const unlocked=earned.has(a.key);
-    return <article key={a.key} className={cn('rounded-md border p-4',unlocked?'border-accent-strong/30 bg-accent-strong/5':'border-line/10 opacity-60')}>
-      <p className="eyebrow">{unlocked?'Unlocked':'Locked'}</p><h2 className="serif mt-2 text-xl">{a.title}</h2><p className="mt-1 text-sm text-muted">{a.description}</p>
-    </article>;
-  })}</div></Panel>;
+  const unlockedCount=[...earned.keys()].filter((key)=>definitions.some((a)=>a.key===key)).length;
+  const categories=[...new Set(definitions.map((a)=>a.category ?? 'Special'))];
+  return <Panel>
+    <div className="flex items-end justify-between gap-3"><div><p className="eyebrow">Achievement gallery</p><h2 className="serif mt-1 text-2xl">{unlockedCount} unlocked</h2></div><p className="text-sm text-muted">{definitions.length} available</p></div>
+    {categories.map((category)=><section key={category} className="space-y-3 border-t border-line/10 pt-5">
+      <h3 className="eyebrow">{category}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">{definitions.filter((a)=>(a.category ?? 'Special')===category).map(a=>{
+        const record=earned.get(a.key);
+        const unlocked=!!record;
+        const target=Number(a.target_value ?? a.threshold ?? 1);
+        const progress=unlocked?target:Number(record?.progress ?? 0);
+        const ratio=Math.max(0,Math.min(1,progress/target));
+        return <article key={a.key} className={cn('rounded-md border p-4',unlocked?'border-accent-strong/30 bg-accent-strong/5 shadow-[0_0_24px_rgba(192,160,92,.08)]':'border-line/10 opacity-60')}>
+          <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">{unlocked?'Unlocked':'Locked'}</p><h4 className="serif mt-2 text-xl">{a.title}</h4></div><span className="text-accent-strong">✦</span></div>
+          <p className="mt-2 text-sm text-muted">{a.description}</p>
+          <p className="mt-3 text-xs text-muted">Requirement: {a.unlock_description ?? a.description}</p>
+          {!unlocked&&<div className="mt-3"><div className="h-1.5 overflow-hidden rounded-full bg-line/10"><div className="h-full rounded-full bg-accent-strong" style={{width:`${ratio*100}%`}} /></div><p className="mt-1 text-[11px] text-muted">{progress}/{target}</p></div>}
+          {unlocked&&record?.earned_at&&<p className="mt-3 text-[11px] text-accent-strong">Unlocked {new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(new Date(record.earned_at))}</p>}
+        </article>;
+      })}</div>
+    </section>)}
+  </Panel>;
 }
 
 function DateTime() {
@@ -193,28 +210,7 @@ function DateTime() {
 
 function Prayer() {
   const [location,setLocation]=useState('');
-  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Use your device location or search for a place. Prayer times use saved coordinates, timezone, calculation method, and Asr convention.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
-}
-
-function urlBase64ToUint8Array(value: string) {
-  const base64 = value.replace(/-/g,'+').replace(/_/g,'/');
-  const pad = '='.repeat((4 - base64.length % 4) % 4);
-  const raw = atob(base64 + pad);
-  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
-}
-
-async function registerPushSubscription() {
-  if (Capacitor.isNativePlatform()) throw new Error('Native push notifications are not configured in this app yet.');
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (!publicKey) throw new Error('Background push is not configured for this deployment.');
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser does not support background push notifications.');
-  const registration = await navigator.serviceWorker.ready;
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(publicKey) });
-  const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('The browser did not provide a complete push subscription.');
-  const saved = await savePushSubscription({ endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth,user_agent:navigator.userAgent });
-  if (!saved.ok) throw new Error(saved.error);
+  return <Panel><div><h2 className="font-sans text-base font-semibold">Prayer preferences</h2><p className="mt-1 text-sm text-muted">Use your device location or search for a place. Prayer times use saved coordinates, timezone, calculation method, and Asr convention.</p><p className="mt-2 text-xs leading-5 text-muted">Compass access depends on your browser and device. Enable it from the Qibla card; some iOS browsers require permission after tapping. Without a compass heading, MOMIN shows the calculated bearing.</p></div><PrayerLocationEditor onSaved={choice=>setLocation(choice.location_name)}/>{location&&<p role="status" className="text-sm text-accent-strong">Prayer location saved: {location}</p>}</Panel>;
 }
 
 function Notifications() {
