@@ -34,7 +34,9 @@ export default function AdministratorsPage() {
       toast('error', result.error);
       return;
     }
-    toast('ok', `Invitation sent to ${email}.`);
+    toast('ok', result.data.status === 'invited'
+      ? `Invitation sent to ${email}.`
+      : `${email} now has administrator access.`);
     setEmail('');
     await load();
   };
@@ -60,13 +62,13 @@ export default function AdministratorsPage() {
 
   return (
     <div className="animate-rise space-y-6">
-      <header><p className="eyebrow">Access control</p><h1 className="serif mt-1 text-4xl">Administrators</h1><p className="mt-2 max-w-2xl text-sm text-muted">Invite staff through Supabase Auth email invitations. Accounts receive no access until their membership is active.</p></header>
+      <header><p className="eyebrow">Access control</p><h1 className="serif mt-1 text-4xl">Administrators</h1><p className="mt-2 max-w-2xl text-sm text-muted">Send an email invitation to a new account, or grant administrator access to an existing account. Existing accounts can sign in immediately.</p></header>
       <section className="card space-y-4 p-5">
         <h2 className="serif text-2xl">Invite administrator</h2>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end">
           <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />}</Field>
           <Field label="Role">{(id) => <Select id={id} value={role} onChange={(event) => setRole(event.target.value as AdminRole)}><option value="content_admin">Content Admin</option><option value="reviewer">Reviewer</option><option value="super_admin">Super Admin</option></Select>}</Field>
-          <Button variant="primary" loading={busy} disabled={!email.trim()} onClick={() => void invite()}>Send invite</Button>
+          <Button variant="primary" loading={busy} disabled={!email.trim()} onClick={() => void invite()}>Add administrator</Button>
         </div>
       </section>
       {members.length === 0 ? <EmptyState title="No administrator memberships" /> : (

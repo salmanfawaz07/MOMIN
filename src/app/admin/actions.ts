@@ -36,6 +36,17 @@ const mediaSchema = z.object({
   message: 'Choose exactly one Deen or Sunnah entry.',
 });
 
+async function findAuthUserByEmail(service: ReturnType<typeof createAdminClient>, email: string) {
+  const perPage = 1000;
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await service.auth.admin.listUsers({ page, perPage });
+    if (error) return { user: null, error };
+    const user = data.users.find((candidate) => candidate.email?.toLowerCase() === email);
+    if (user) return { user, error: null };
+    if (data.users.length < perPage) return { user: null, error: null };
+  }
+}
+
 async function authorizeSuperAdmin() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
@@ -280,7 +291,7 @@ export async function removeDeenMediaAsset(id: string): Promise<ActionResult<nul
   return { ok: true, data: null };
 }
 
-export async function inviteAdmin(raw: unknown): Promise<ActionResult<null>> {
+export async function inviteAdmin(raw: unknown): Promise<ActionResult<{ status: 'invited' | 'added' }>> {
   const parsed = z.object({ email: emailSchema, role: adminRoleSchema }).safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid invitation.' };
   const auth = await authorizeSuperAdmin();
@@ -290,6 +301,45 @@ export async function inviteAdmin(raw: unknown): Promise<ActionResult<null>> {
   }
 
   const service = createAdminClient();
+  const existing = await findAuthUserByEmail(service, parsed.data.email);
+  if (existing.error) {
+    console.error('[admin-invite-user-lookup]', existing.error);
+    return { ok: false, error: 'Could not check whether this email already has an account.' };
+  }
+
+  if (existing.user) {
+    const userId = existing.user.id;
+    const { data: profile, error: profileLookupError } = await service.from('profiles')
+      .select('role').eq('id', userId).maybeSingle();
+    if (profileLookupError) {
+      console.error('[admin-invite-profile-lookup]', profileLookupError);
+      return { ok: false, error: 'Could not load this account profile.' };
+    }
+    if (!profile) return { ok: false, error: 'This account has no profile yet. Ask the user to sign in once, then try again.' };
+
+    const { error: profileError } = await service.from('profiles').update({ role: 'admin' }).eq('id', userId);
+    if (profileError) {
+      console.error('[admin-invite-profile]', profileError);
+      return { ok: false, error: 'Could not prepare this account for administrator access.' };
+    }
+    const { error: membershipError } = await auth.sb.from('admin_memberships').upsert({
+      user_id: userId,
+      role: parsed.data.role,
+      is_active: true,
+      invited_by: auth.user.id,
+    }, { onConflict: 'user_id' });
+    if (membershipError) {
+      console.error('[admin-invite-membership]', membershipError);
+      const { error: restoreError } = await service.from('profiles').update({ role: profile.role }).eq('id', userId);
+      if (restoreError) console.error('[admin-invite-profile-restore]', restoreError);
+      return { ok: false, error: 'Could not grant administrator access to this account.' };
+    }
+
+    revalidatePath('/admin');
+    revalidatePath('/admin/administrators');
+    return { ok: true, data: { status: 'added' } };
+  }
+
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '');
   const { data, error } = await service.auth.admin.inviteUserByEmail(parsed.data.email, {
     ...(baseUrl ? { redirectTo: `${baseUrl}/auth/callback?next=%2Fadmin` } : {}),
@@ -325,7 +375,7 @@ export async function inviteAdmin(raw: unknown): Promise<ActionResult<null>> {
 
   revalidatePath('/admin');
   revalidatePath('/admin/administrators');
-  return { ok: true, data: null };
+  return { ok: true, data: { status: 'invited' } };
 }
 
 export async function listAdminMemberships(): Promise<ActionResult<Array<{
