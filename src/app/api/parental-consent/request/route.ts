@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { ageFromDateOfBirth } from '@/lib/age';
 import { emailSchema } from '@/lib/schemas';
-import { sendParentalConsentEmail } from '@/lib/parental-consent-email';
+import { parentalConsentEmailConfigurationIssue, sendParentalConsentEmail } from '@/lib/parental-consent-email';
 import { consentTokenTtlMinutes, tokenHash } from '@/lib/parental-consent-server';
 import { rateLimit } from '@/lib/ratelimit';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -34,6 +34,12 @@ export async function POST(request: NextRequest) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (!(await rateLimit(`parent-consent-request:${hashRateKey(ip)}`, 3, 60 * 60 * 1000))) {
     return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 });
+  }
+  const emailConfigurationIssue = parentalConsentEmailConfigurationIssue();
+  if (emailConfigurationIssue) {
+    return NextResponse.json({
+      error: `Parent email is not configured. ${emailConfigurationIssue} Add the required values to the server environment and restart the app. No consent request was created.`,
+    }, { status: 503 });
   }
 
   const childCookie = request.cookies.get(COOKIE_NAME)?.value;
@@ -86,7 +92,9 @@ export async function POST(request: NextRequest) {
     if (updateError) console.error('[parent-consent-expire-after-delivery-failure]', updateError);
     const { error: auditFailure } = await admin.from('parental_consent_audit').insert({ request_id: row.id, event: 'email_delivery_failed' });
     if (auditFailure) console.error('[parent-consent-audit-email-failure]', auditFailure);
-    return NextResponse.json({ error: 'The consent request could not be emailed. No account was created; contact MOMIN support or try again later.' }, { status: 503 });
+    return NextResponse.json({
+      error: 'The email provider rejected or could not deliver the message. Check the server logs, Resend API key and verified sender address. No account was created; retry after fixing the email setup.',
+    }, { status: 503 });
   }
 
   const response = NextResponse.json({ ok: true });

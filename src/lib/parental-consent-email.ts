@@ -1,6 +1,22 @@
 import 'server-only';
 import { requireServerEnv } from '@/lib/env';
 
+export function parentalConsentEmailConfigurationIssue() {
+  const required = ['RESEND_API_KEY', 'PARENTAL_CONSENT_FROM_EMAIL', 'NEXT_PUBLIC_SITE_URL'];
+  const missing = required.filter((name) => !process.env[name]?.trim());
+  if (missing.length) return `Missing server configuration: ${missing.join(', ')}.`;
+  try {
+    const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL!);
+    if (!['http:', 'https:'].includes(siteUrl.protocol)) return 'NEXT_PUBLIC_SITE_URL must use HTTP or HTTPS.';
+    if (process.env.NODE_ENV === 'production' && siteUrl.protocol !== 'https:') {
+      return 'NEXT_PUBLIC_SITE_URL must use HTTPS in production.';
+    }
+  } catch {
+    return 'NEXT_PUBLIC_SITE_URL must be a valid absolute URL.';
+  }
+  return null;
+}
+
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
