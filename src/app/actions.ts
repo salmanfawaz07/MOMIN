@@ -19,7 +19,7 @@ async function guard<T>(fn: (c: Ctx) => Promise<T>, limit = 120): Promise<Action
     const sb = await createClient();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return { ok: false, error: 'Your session has expired. Please sign in again.' };
-    if (!rateLimit(`act:${user.id}`, limit, 60_000)) return { ok: false, error: 'Too many requests. Please wait a moment.' };
+    if (!(await rateLimit(`act:${user.id}`, limit, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' };
     const { data: p } = await sb.from('profiles').select('timezone, role').eq('id', user.id).maybeSingle();
     return { ok: true, data: await fn({ sb, userId: user.id, tz: p?.timezone ?? 'UTC', role: p?.role ?? 'user' }) };
   } catch (e) {
@@ -490,7 +490,7 @@ export async function addCommunityComment(postId: string, body: string) {
     const text = z.string().trim().min(1).max(2000).parse(body);
     check(await sb.from('community_comments').insert({ post_id: postId, author_id: userId, body: text }).select('id').single());
     return null;
-  }, 60);
+  }, 30);
 }
 
 export async function deleteCommunityComment(commentId: string) {
@@ -563,7 +563,7 @@ export async function sendCommunityMessage(raw: unknown) {
       image_path: v.image_path ?? null,
     }).select('id').single());
     return { id: row.id as string };
-  }, 60);
+  }, 30);
 }
 
 export async function markCommunityConversationRead(conversationId: string) {

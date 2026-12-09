@@ -5,7 +5,7 @@ import { inviteAdmin, listAdminMemberships, updateAdminMembership } from '@/app/
 import { Button, EmptyState, Field, Input, Select, useToast } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
-type AdminRole = 'super_admin' | 'content_admin' | 'reviewer';
+type AdminRole = 'super_admin' | 'content_admin' | 'community_moderator' | 'support_admin' | 'read_only_admin' | 'reviewer';
 type Member = { user_id: string; email: string; role: AdminRole; is_active: boolean; created_at: string };
 
 export default function AdministratorsPage() {
@@ -67,7 +67,7 @@ export default function AdministratorsPage() {
         <h2 className="serif text-2xl">Invite administrator</h2>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end">
           <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />}</Field>
-          <Field label="Role">{(id) => <Select id={id} value={role} onChange={(event) => setRole(event.target.value as AdminRole)}><option value="content_admin">Content Admin</option><option value="reviewer">Reviewer</option><option value="super_admin">Super Admin</option></Select>}</Field>
+          <Field label="Role">{(id) => <Select id={id} value={role} onChange={(event) => setRole(event.target.value as AdminRole)}><option value="content_admin">Content Admin</option><option value="community_moderator">Community Moderator</option><option value="support_admin">Support Admin</option><option value="read_only_admin">Read-only Admin</option><option value="reviewer">Reviewer</option><option value="super_admin">Super Admin</option></Select>}</Field>
           <Button variant="primary" loading={busy} disabled={!email.trim()} onClick={() => void invite()}>Add administrator</Button>
         </div>
       </section>
@@ -78,7 +78,7 @@ export default function AdministratorsPage() {
             return (
               <section key={member.user_id} className="card grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_200px_180px] sm:items-center">
                 <div className="min-w-0"><p className="truncate font-medium">{member.email || 'Email unavailable'}</p><p className="mt-1 truncate text-xs text-muted">{member.user_id}{self ? ' · You' : ''}</p></div>
-                <Field label="Role">{(id) => <Select id={id} disabled={busy || self} value={member.role} onChange={(event) => void update(member, event.target.value as AdminRole, member.is_active)}><option value="content_admin">Content Admin</option><option value="reviewer">Reviewer</option><option value="super_admin">Super Admin</option></Select>}</Field>
+                <Field label="Role">{(id) => <Select id={id} disabled={busy || self} value={member.role} onChange={(event) => void update(member, event.target.value as AdminRole, member.is_active)}><option value="content_admin">Content Admin</option><option value="community_moderator">Community Moderator</option><option value="support_admin">Support Admin</option><option value="read_only_admin">Read-only Admin</option><option value="reviewer">Reviewer</option><option value="super_admin">Super Admin</option></Select>}</Field>
                 <Field label="Membership">{(id) => <Select id={id} disabled={busy || self} value={String(member.is_active)} onChange={(event) => void update(member, member.role, event.target.value === 'true')}><option value="true">Active</option><option value="false">Inactive</option></Select>}</Field>
               </section>
             );

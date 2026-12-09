@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
-type AdminRole = 'super_admin' | 'content_admin' | 'reviewer';
+type AdminRole = 'super_admin' | 'content_admin' | 'community_moderator' | 'support_admin' | 'read_only_admin' | 'reviewer';
 
 const NAV = [
   { href: '/admin', label: 'Dashboard', Icon: Gauge },

@@ -3,16 +3,55 @@ import assert from 'node:assert/strict';
 import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn } from '../src/lib/dates.ts';
 import { aggregateDays, dailyWorshipStreak, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion, type WorshipCompletion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
-import { communityUsernameSchema, habitSchema } from '../src/lib/schemas.ts';
+import { communityUsernameSchema, habitSchema, registerSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
 import { compassHeadingFromAlpha, magneticHeadingToTrue, qiblaBearing, qiblaTurn, shortestAngleDelta } from '../src/lib/qibla.ts';
 import { prayerReminderDueAt } from '../src/lib/notification-schedule.ts';
+import { ageFromDateOfBirth, validDateOfBirth } from '../src/lib/age.ts';
 import { activeDhikrBead, dhikrProgressPercent, incrementDhikrCount, isDhikrTargetReached, resetDhikrCount, tasbihBeadPositions, undoDhikrCount } from '../src/lib/dhikr-tasbih.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
 const map = (...e: [string, CompletionLite][]) => new Map(e);
+
+test('date of birth validation and age calculation use calendar birthdays', () => {
+  const today = new Date('2026-12-10T12:00:00.000Z');
+  assert.equal(ageFromDateOfBirth('2008-12-10', today), 18);
+  assert.equal(ageFromDateOfBirth('2008-12-11', today), 17);
+  assert.equal(ageFromDateOfBirth('2013-12-10', today), 13);
+  assert.equal(validDateOfBirth('2026-12-11', today), false);
+  assert.equal(validDateOfBirth('2026-02-29', today), false);
+  assert.equal(ageFromDateOfBirth('not-a-date', today), null);
+});
+
+test('registration requires adult acceptance or valid under-18 guardian details', () => {
+  const dateForAge = (age: number) => {
+    const now = new Date();
+    return `${now.getUTCFullYear() - age}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+  };
+  const minor = {
+    date_of_birth: dateForAge(17),
+    guardian_name: 'Parent Example',
+    guardian_email: 'parent@example.com',
+    relationship: 'parent',
+  };
+  const adult = {
+    date_of_birth: dateForAge(18),
+    display_name: 'Momin User',
+    email: 'user@example.com',
+    password: 'secure-password',
+    confirm: 'secure-password',
+    terms: true,
+    privacy: true,
+  };
+  assert.equal(registerSchema.safeParse(minor).success, true);
+  assert.equal(registerSchema.safeParse({ ...minor, guardian_email: 'not-an-email' }).success, false);
+  assert.equal(registerSchema.safeParse({ ...minor, date_of_birth: '2026-02-30' }).success, false);
+  assert.equal(registerSchema.safeParse(adult).success, true);
+  assert.equal(registerSchema.safeParse({ ...adult, terms: false }).success, false);
+  assert.equal(registerSchema.safeParse({ ...adult, date_of_birth: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) }).success, false);
+});
 
 test('habit descriptions have no application length cap', () => {
   const habit = { name: 'Test habit', habit_type: 'checkbox', recurrence_type: 'daily', start_date: '2026-11-30' };

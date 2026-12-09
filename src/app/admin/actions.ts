@@ -8,7 +8,7 @@ import { rateLimit } from '@/lib/ratelimit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
-const adminRoleSchema = z.enum(['super_admin', 'content_admin', 'reviewer']);
+const adminRoleSchema = z.enum(['super_admin', 'content_admin', 'community_moderator', 'support_admin', 'read_only_admin', 'reviewer']);
 const membershipSchema = z.object({
   user_id: z.string().uuid(),
   role: adminRoleSchema,
@@ -57,7 +57,9 @@ async function authorizeSuperAdmin() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  if (!rateLimit(`admin-manage:${user.id}`, 20, 60_000)) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.currentLevel !== 'aal2') return { ok: false, error: 'Administrator MFA verification is required.' } as const;
+  if (!(await rateLimit(`admin-manage:${user.id}`, 20, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'admins.manage' });
   if (error) {
     console.error('[admin-permissions]', error);
@@ -110,7 +112,9 @@ async function authorizeContentEditor() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  if (!rateLimit(`admin-content:${user.id}`, 40, 60_000)) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.currentLevel !== 'aal2') return { ok: false, error: 'Administrator MFA verification is required.' } as const;
+  if (!(await rateLimit(`admin-content:${user.id}`, 40, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'content.edit' });
   if (error) {
     console.error('[admin-content-permissions]', error);
@@ -405,7 +409,7 @@ export async function inviteAdmin(raw: unknown): Promise<ActionResult<{ status: 
 export async function listAdminMemberships(): Promise<ActionResult<Array<{
   user_id: string;
   email: string;
-  role: 'super_admin' | 'content_admin' | 'reviewer';
+  role: 'super_admin' | 'content_admin' | 'community_moderator' | 'support_admin' | 'read_only_admin' | 'reviewer';
   is_active: boolean;
   created_at: string;
 }>>> {

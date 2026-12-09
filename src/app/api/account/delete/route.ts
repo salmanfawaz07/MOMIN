@@ -11,13 +11,19 @@ export async function POST(req: NextRequest) {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!rateLimit(`delete:${user.id}`, 5, 3_600_000)) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  if (!(await rateLimit(`delete:${user.id}`, 5, 3_600_000))) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body.confirm !== 'string' || body.confirm.trim().toLowerCase() !== (user.email ?? '').toLowerCase()) return NextResponse.json({ error: 'Confirmation did not match' }, { status: 400 });
   try {
     const admin = createAdminClient(); // service role: server-side only
     const files = await admin.storage.from('avatars').list(user.id);
     if (files.data?.length) await admin.storage.from('avatars').remove(files.data.map((f) => `${user.id}/${f.name}`));
+    for (const folder of ['posts', 'messages']) {
+      const communityFiles = await admin.storage.from('community-media').list(`${user.id}/${folder}`, { limit: 1000 });
+      if (communityFiles.data?.length) {
+        await admin.storage.from('community-media').remove(communityFiles.data.map((f) => `${user.id}/${folder}/${f.name}`));
+      }
+    }
     const { error } = await admin.auth.admin.deleteUser(user.id); // cascades to every owned row
     if (error) throw error;
     return NextResponse.json({ ok: true });
