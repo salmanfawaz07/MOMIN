@@ -74,7 +74,7 @@ const blank = (contentType: ContentType): Editor => ({
   timing: '', recommended_time: '', virtue_description: '', virtue_reference: '',
   entry_id: '', title: '', short_description: '', arabic_text: '', transliteration: '',
   translation: '', explanation: '', context: '', usage_notes: '', locale: 'en',
-  source_type: 'other', source_name: '', source_work: '', chapter: '', narrator: '',
+  source_type: contentType === 'dhikr' ? 'hadith' : 'other', source_name: '', source_work: '', chapter: '', narrator: '',
   surah_name: '', surah_number: null, ayah_number: null, reference_text: '',
   edition: '', numbering_system: '', translator: '', author: '', publication_details: '',
   verification_notes: '', source_url: null, grade: '', scholar_name: '', grading_opinion: '',
@@ -155,6 +155,9 @@ export function DeenEntryManager({ contentType }: { contentType: ContentType }) 
       ...editor,
       id: editor.id || undefined,
       source_url: editor.source_url ?? '',
+      source_name: contentType === 'dhikr' && !editor.source_name.trim()
+        ? editor.source_type === 'quran' ? 'Qur’an' : 'Hadith'
+        : editor.source_name,
       recommended_repetitions: editor.recommended_repetitions === null ? null : Number(editor.recommended_repetitions),
       surah_number: editor.surah_number === null ? null : Number(editor.surah_number),
       ayah_number: editor.ayah_number === null ? null : Number(editor.ayah_number),
@@ -190,11 +193,11 @@ export function DeenEntryManager({ contentType }: { contentType: ContentType }) 
     await load();
   };
 
-  const field = (key: keyof Editor, label: string, area = false) => (
+  const field = (key: keyof Editor, label: string, area = false, placeholder?: string) => (
     <Field key={key} label={label}>
       {(id) => area
-        ? <Textarea id={id} value={String(editor?.[key] ?? '')} onChange={(event) => setEditor((current) => current ? { ...current, [key]: event.target.value } : current)} />
-        : <Input id={id} value={String(editor?.[key] ?? '')} onChange={(event) => setEditor((current) => current ? { ...current, [key]: event.target.value } : current)} />}
+        ? <Textarea id={id} placeholder={placeholder} value={String(editor?.[key] ?? '')} onChange={(event) => setEditor((current) => current ? { ...current, [key]: event.target.value } : current)} />
+        : <Input id={id} placeholder={placeholder} value={String(editor?.[key] ?? '')} onChange={(event) => setEditor((current) => current ? { ...current, [key]: event.target.value } : current)} />}
     </Field>
   );
 
@@ -236,6 +239,25 @@ export function DeenEntryManager({ contentType }: { contentType: ContentType }) 
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 sm:p-8">
           <section role="dialog" aria-modal="true" aria-label="Edit Deen content" className="mx-auto max-w-5xl space-y-5 rounded-lg border border-line/15 bg-surface p-5 sm:p-7">
             <header className="flex justify-between gap-3"><div><p className="eyebrow">Draft editor · Arabic and sources required for publication</p><h2 className="serif text-3xl">{editor.id ? 'Edit entry' : 'New entry'}</h2></div><Button onClick={() => setEditor(null)}>Close</Button></header>
+            {contentType === 'dhikr' ? (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Category">{(id) => <Select id={id} value={editor.category_id} onChange={(event) => setEditor({ ...editor, category_id: event.target.value })}><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</Select>}</Field>
+              {field('title', 'English title')}
+              {field('short_description', 'Short description', true)}
+              {field('arabic_text', 'Arabic text', true)}
+              {field('transliteration', 'Transliteration', true)}
+              {field('translation', 'English translation', true)}
+              <Field label="Recommended repetition count (sourced)">{(id) => <Input id={id} type="number" min="1" max="10000" value={editor.recommended_repetitions ?? ''} onChange={(event) => setEditor({ ...editor, recommended_repetitions: event.target.value ? Number(event.target.value) : null })} />}</Field>
+              <Field label="Enable counter">{(id) => <Select id={id} value={String(editor.counter_enabled)} onChange={(event) => setEditor({ ...editor, counter_enabled: event.target.value === 'true' })}><option value="true">Yes</option><option value="false">No</option></Select>}</Field>
+              {field('recommended_time', 'Suggested time', false, 'Morning, evening, after salah, etc.')}
+              {field('virtue_description', 'Virtue / benefit (optional)', true)}
+              <Field label="Reference type">{(id) => <Select id={id} value={editor.source_type} onChange={(event) => setEditor({ ...editor, source_type: event.target.value as Editor['source_type'] })}>
+                {!['quran', 'hadith'].includes(editor.source_type) && <option value={editor.source_type}>{editor.source_type.replace(/_/g, ' ')}</option>}
+                <option value="quran">Qur’an</option><option value="hadith">Hadith</option>
+              </Select>}</Field>
+              {field('reference_text', 'Reference (Qur’an or Hadith source)')}
+            </div>
+            ) : (
             <div className="grid gap-5 lg:grid-cols-2">
               <div className="space-y-4">
                 <Field label="Category">{(id) => <Select id={id} value={editor.category_id} onChange={(event) => setEditor({ ...editor, category_id: event.target.value })}><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</Select>}</Field>
@@ -243,12 +265,10 @@ export function DeenEntryManager({ contentType }: { contentType: ContentType }) 
                 {field('short_description', 'Short description', true)}
                 {field('arabic_text', 'Arabic text', true)}{field('transliteration', 'Transliteration', true)}
                 {field('translation', 'English translation', true)}
-                {field('explanation', 'Explanation', true)}{field('context', 'Context', true)}{field('usage_notes', 'Practice notes', true)}
-                {contentType === 'dhikr' && <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Recommended repetition count (sourced)">{(id) => <Input id={id} type="number" min="1" max="10000" value={editor.recommended_repetitions ?? ''} onChange={(event) => setEditor({ ...editor, recommended_repetitions: event.target.value ? Number(event.target.value) : null })} />}</Field>
-                  <Field label="Enable counter">{(id) => <Select id={id} value={String(editor.counter_enabled)} onChange={(event) => setEditor({ ...editor, counter_enabled: event.target.value === 'true' })}><option value="true">Yes</option><option value="false">No</option></Select>}</Field>
-                </div>}
-                {field('timing', 'Timing and context', true)}
+                {field('explanation', 'Explanation', true)}
+                {contentType === 'dua' && field('context', 'Context', true)}
+                {field('usage_notes', 'Practice notes', true)}
+                {contentType === 'dua' && field('timing', 'Timing and context', true)}
                 {field('recommended_time', 'Suggested time')}
                 {field('virtue_description', 'Virtue / benefit', true)}
                 {field('virtue_reference', 'Virtue reference')}
@@ -277,6 +297,7 @@ export function DeenEntryManager({ contentType }: { contentType: ContentType }) 
                 {field('grading_opinion', 'Grading note', true)}
               </div>
             </div>
+            )}
             <p className="text-xs leading-5 text-muted">Only the source reference is required at draft save. Approval marks the entry as verified; publish requires a complete English entry, Arabic text, and a source reference.</p>
             {editor.id && <VersionHistory entryId={editor.id} kind="deen" />}
             <footer className="flex gap-2"><Button variant="primary" onClick={() => void save()} loading={busy}>Save draft</Button><Button onClick={() => setEditor(null)}>Cancel</Button></footer>

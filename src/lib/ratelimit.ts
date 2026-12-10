@@ -6,20 +6,17 @@ async function upstashLimit(key: string, limit: number, windowMs: number): Promi
   if (!url || !token) return null;
   try {
     const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
-    const endpoint = `${url.replace(/\/$/, '')}/pipeline`;
+    const endpoint = url.replace(/\/$/, '');
+    const script = "local count = redis.call('INCR', KEYS[1]); if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return count";
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify([
-        ['INCR', `momin:rate:${key}`],
-        ['EXPIRE', `momin:rate:${key}`, windowSeconds],
-        ['GET', `momin:rate:${key}`],
-      ]),
+      body: JSON.stringify(['EVAL', script, '1', `momin:rate:${key}`, String(windowSeconds)]),
       cache: 'no-store',
     });
     if (!response.ok) return null;
-    const results = await response.json() as Array<{ result?: number }>;
-    const count = Number(results[2]?.result);
+    const result = await response.json() as { result?: number };
+    const count = Number(result.result);
     return Number.isFinite(count) ? count <= limit : null;
   } catch {
     return null;

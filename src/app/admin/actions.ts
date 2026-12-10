@@ -57,8 +57,6 @@ async function authorizeSuperAdmin() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== 'aal2') return { ok: false, error: 'Administrator MFA verification is required.' } as const;
   if (!(await rateLimit(`admin-manage:${user.id}`, 20, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'admins.manage' });
   if (error) {
@@ -112,8 +110,6 @@ async function authorizeContentEditor() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== 'aal2') return { ok: false, error: 'Administrator MFA verification is required.' } as const;
   if (!(await rateLimit(`admin-content:${user.id}`, 40, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'content.edit' });
   if (error) {

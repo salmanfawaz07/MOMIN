@@ -86,7 +86,7 @@ export default function ProfilePage(){
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-line/5 text-accent-strong"><Icon className="h-4 w-4"/></span>
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{label}</span><span className="mt-0.5 block text-xs text-muted">{description}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted"/>
       </Link>)}
-      {profile.role==='admin'&&<Link href="/admin" className="flex items-center gap-3 py-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-md bg-line/5 text-accent-strong"><Award className="h-4 w-4"/></span><span className="flex-1"><span className="block text-sm font-medium">Admin Panel</span><span className="mt-0.5 block text-xs text-muted">Requires authenticator MFA</span></span><ChevronRight className="h-4 w-4 text-muted"/></Link>}
+      {profile.role==='admin'&&<Link href="/admin" className="flex items-center gap-3 py-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-md bg-line/5 text-accent-strong"><Award className="h-4 w-4"/></span><span className="flex-1"><span className="block text-sm font-medium">Admin Panel</span><span className="mt-0.5 block text-xs text-muted">Manage MOMIN content and settings</span></span><ChevronRight className="h-4 w-4 text-muted"/></Link>}
     </section>
 
     <div className="flex justify-end"><Button variant="ghost" loading={signingOut} onClick={signOut}><LogOut className="h-4 w-4"/>Sign out</Button></div>

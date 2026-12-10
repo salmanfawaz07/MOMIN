@@ -107,7 +107,6 @@ export const sunnahEntrySchema = z.object({
   title: z.string().trim().min(1).max(160),
   slug: z.string().trim().max(180).optional(),
   short_description: z.string().trim().min(1).max(500),
-  detailed_explanation: z.string().trim().min(1).max(10000),
   practice_guidance: z.string().trim().min(1).max(5000),
   arabic: z.string().max(10000).default(''),
   english: z.string().max(10000).default(''),
@@ -128,12 +127,13 @@ export const sunnahEntrySchema = z.object({
   grading_authority: z.string().trim().max(200).default(''),
   verification_notes: z.string().trim().max(2000).default(''),
   tags: z.string().trim().max(1000).default(''),
-  benefits: z.string().trim().max(5000).default(''),
-  practical_application: z.string().trim().max(5000).default(''),
   when_to_practice: z.string().trim().max(1000).default(''),
   reward_text: z.string().trim().max(5000).default(''),
   reward_reference: z.string().trim().max(500).default(''),
   status: z.enum(['draft','review','approved','rejected','published','unpublished','archived']),
+}).refine((value) => !value.reward_text.trim() || Boolean(value.reward_reference.trim()), {
+  path: ['reward_reference'],
+  message: 'Add an authentic source reference for the reward.',
 });
 export const sunnahCategorySchema = z.object({
   name:z.string().trim().min(1).max(100),

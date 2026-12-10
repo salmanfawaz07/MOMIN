@@ -589,14 +589,14 @@ export async function saveSunnahEntry(raw: unknown) {
   return guard(async ({ sb }) => {
     await requireAdminPermission(sb, 'content.edit');
     const v = sunnahEntrySchema.parse(raw);
-    const slugSource = typeof v.slug === 'string' ? v.slug : v.title;
+    const slugSource = v.slug?.trim() || v.title;
     const slug = slugSource.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180);
     if (!slug) return fail('Enter a title that can form a URL slug.');
     const category = check(await sb.from('sunnah_categories').select('name').eq('id', v.category_id).single());
     const row = {
       category: category.name, category_id: v.category_id, title: v.title, slug,
-      short_description: v.short_description, detailed_explanation: v.detailed_explanation,
-      practice_guidance: v.practice_guidance, arabic: v.arabic, english: v.english,
+      short_description: v.short_description, practice_guidance: v.practice_guidance,
+      arabic: v.arabic, english: v.english,
       source_book: v.source_book, hadith_number: v.hadith_number, reference: v.reference, source_url: v.source_url || '',
       grading: v.grading, scholarly_notes: v.scholarly_notes,
       source_type: v.source_type,
@@ -607,15 +607,18 @@ export async function saveSunnahEntry(raw: unknown) {
       grading_authority: v.grading_authority,
       verification_notes: v.verification_notes,
       tags: [...new Set(v.tags.split(',').map((tag) => tag.trim()).filter(Boolean))],
-      benefits: v.benefits,
-      practical_application: v.practical_application,
       when_to_practice: v.when_to_practice,
       reward_text: v.reward_text,
       reward_reference: v.reward_reference,
     };
     const saved = v.id
       ? check(await sb.from('sunnah_entries').update(row).eq('id', v.id).select('id').single())
-      : check(await sb.from('sunnah_entries').insert(row).select('id').single());
+      : check(await sb.from('sunnah_entries').insert({
+        ...row,
+        detailed_explanation: '',
+        benefits: '',
+        practical_application: '',
+      }).select('id').single());
     const sourceFields = {
       source_type: v.source_type,
       source_name: v.source_book,

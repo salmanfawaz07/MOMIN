@@ -280,10 +280,6 @@ function Privacy() {
   const toast = useToast();
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [pwErr, setPwErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [mfaQr, setMfaQr] = useState<string | null>(null);
-  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
-  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
   const exportData = async () => {
     setBusy('export');
     try {
@@ -305,28 +301,6 @@ function Privacy() {
     setPw(''); setPw2(''); toast('ok', 'Password updated');
   };
   const others = async () => { setBusy('others'); const { error } = await createClient().auth.signOut({ scope: 'others' }); setBusy(null); error ? toast('error', 'Could not sign out other sessions.') : toast('ok', 'Signed out of other devices'); };
-  const startMfa = async () => {
-    setBusy('mfa');
-    const sb = createClient();
-    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'MOMIN' });
-    setBusy(null);
-    if (error || !data) { toast('error', 'Could not start MFA setup.'); return; }
-    setMfaFactorId(data.id);
-    setMfaQr(data.totp.qr_code);
-    setMfaSecret(data.totp.secret);
-  };
-  const verifyMfa = async () => {
-    if (!mfaFactorId || !/^\d{6}$/.test(mfaCode)) { toast('error', 'Enter the 6-digit authenticator code.'); return; }
-    setBusy('mfa');
-    const sb = createClient();
-    const challenge = await sb.auth.mfa.challenge({ factorId: mfaFactorId });
-    if (challenge.error) { setBusy(null); toast('error', 'Could not start MFA verification.'); return; }
-    const verified = await sb.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.data.id, code: mfaCode });
-    setBusy(null);
-    if (verified.error) { toast('error', 'The MFA code was not accepted.'); return; }
-    setMfaQr(null); setMfaSecret(null); setMfaFactorId(null); setMfaCode('');
-    toast('ok', 'MFA is enabled for this session.');
-  };
   return (
     <div className="space-y-6">
       <Panel>
@@ -343,11 +317,6 @@ function Privacy() {
         <h2 className="font-sans text-base font-semibold">Sessions</h2>
         <Button loading={busy === 'others'} onClick={others}>Sign out of other devices</Button>
         <p className="text-sm text-muted"><Link href="/privacy" className="underline underline-offset-4 hover:text-fg">Privacy policy</Link></p>
-      </Panel>
-      <Panel>
-        <h2 className="font-sans text-base font-semibold">Multi-factor authentication</h2>
-        <p className="text-sm text-muted">Required for administrator accounts. Use an authenticator app and keep recovery details secure.</p>
-        {!mfaQr ? <Button loading={busy === 'mfa'} onClick={startMfa}>Set up authenticator MFA</Button> : <div className="space-y-3">{mfaQr ? <img src={mfaQr} alt="Authenticator QR code" className="h-48 w-48 rounded-md bg-white p-2" /> : null}<p className="break-all text-xs text-muted">Manual setup key: {mfaSecret}</p><Field label="6-digit code">{(id) => <Input id={id} inputMode="numeric" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />}</Field><Button loading={busy === 'mfa'} onClick={verifyMfa}>Verify MFA</Button></div>}
       </Panel>
     </div>
   );

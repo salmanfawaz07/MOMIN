@@ -41,8 +41,6 @@ type Editor = {
   grading_authority: string;
   verification_notes: string;
   tags: string;
-  benefits: string;
-  practical_application: string;
   when_to_practice: string;
   reward_text: string;
   reward_reference: string;
@@ -50,11 +48,12 @@ type Editor = {
 };
 
 const empty: Editor = {
-  category_id: '', title: '', slug: '', short_description: '', detailed_explanation: '',
-  practice_guidance: '', arabic: '', english: '', source_book: '', hadith_number: '',
-  reference: '', source_url: '',   grading: '', scholarly_notes: '', source_type: 'other', chapter: '', narrator: '',
+  category_id: '', title: '', slug: '', short_description: '',
+  detailed_explanation: '', practice_guidance: '', arabic: '', english: '',
+  source_book: '', hadith_number: '', reference: '', source_url: '', grading: '', scholarly_notes: '',
+  source_type: 'hadith', chapter: '', narrator: '',
   arabic_source_reference: '', english_source_reference: '', grading_authority: '',
-  verification_notes: '', tags: '', benefits: '', practical_application: '',
+  verification_notes: '', tags: '',
   when_to_practice: '', reward_text: '', reward_reference: '', status: 'draft',
 };
 
@@ -114,8 +113,6 @@ export default function SunnahAdminPage() {
       grading_authority: entry.grading_authority ?? '',
       verification_notes: entry.verification_notes ?? '',
       tags: (entry.tags ?? []).join(', '),
-      benefits: entry.benefits ?? '',
-      practical_application: entry.practical_application ?? '',
       when_to_practice: entry.when_to_practice ?? '',
       reward_text: entry.reward_text ?? '',
       reward_reference: entry.reward_reference ?? '',
@@ -126,7 +123,10 @@ export default function SunnahAdminPage() {
   const save = async () => {
     if (!editor) return;
     setBusy(true);
-    const result = await saveSunnahEntry(editor);
+    const result = await saveSunnahEntry({
+      ...editor,
+      reference: editor.reference || [editor.source_book, editor.hadith_number].filter(Boolean).join(' '),
+    });
     setBusy(false);
     if (!result.ok) {
       toast('error', result.error);
@@ -258,23 +258,31 @@ export default function SunnahAdminPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Category">{(id) => <Select id={id} value={editor.category_id} onChange={(e) => setEditor({ ...editor, category_id: e.target.value })}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</Select>}</Field>
-              {field('title', 'Title')}{field('slug', 'Slug (optional)')}
+              {field('title', 'Title')}
               {field('short_description', 'Short description', true)}
-              {field('detailed_explanation', 'Context and explanation', true)}
-              {field('practice_guidance', 'Practical guidance', true)}
               {field('arabic', 'Arabic text (only from verified source)', true)}
               {field('english', 'Translation (retain attribution)', true)}
-              {field('source_book', 'Source collection')}{field('hadith_number', 'Hadith number')}
-              {field('reference', 'Reference label')}{field('source_url', 'Direct source URL')}
-              <Field label="Source type">{(id) => <Select id={id} value={editor.source_type} onChange={(event) => setEditor({ ...editor, source_type: event.target.value as Editor['source_type'] })}><option value="other">Other</option><option value="quran">Qur’an</option><option value="hadith">Hadith</option><option value="scholarly_explanation">Scholarly explanation</option></Select>}</Field>
-              {field('chapter', 'Chapter')}{field('narrator', 'Narrator')}
-              {field('arabic_source_reference', 'Arabic source reference')}{field('english_source_reference', 'English source reference')}
-              {field('grading', 'Authenticity grading')}{field('grading_authority', 'Grading authority')}
-              {field('verification_notes', 'Verification notes', true)}{field('tags', 'Tags (comma-separated)')}
-              {field('benefits', 'Benefits', true)}{field('practical_application', 'Practical application', true)}
-              {field('when_to_practice', 'When to practice', true)}
-              {field('reward_text', 'Reward text', true)}{field('reward_reference', 'Reward reference')}
-              {field('scholarly_notes', 'Scholarly notes', true)}
+              {field('practice_guidance', 'Practical guidance', true)}
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-sm font-medium">Hadith reference (collection and number)</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Collection">{(id) => <Input id={id} value={editor.source_book} onChange={(event) => {
+                    const sourceBook = event.target.value;
+                    setEditor({ ...editor, source_book: sourceBook, reference: [sourceBook, editor.hadith_number].filter(Boolean).join(' ') });
+                  }} />}</Field>
+                  <Field label="Hadith number">{(id) => <Input id={id} value={editor.hadith_number} onChange={(event) => {
+                    const hadithNumber = event.target.value;
+                    setEditor({ ...editor, hadith_number: hadithNumber, reference: [editor.source_book, hadithNumber].filter(Boolean).join(' ') });
+                  }} />}</Field>
+                </div>
+              </div>
+              {field('grading', 'Authenticity (Sahih, Hasan, etc.)')}
+              <Field label="Reward (optional; only if authentically sourced)" className="sm:col-span-2">
+                {(id) => <Textarea id={id} value={editor.reward_text} onChange={(event) => setEditor({ ...editor, reward_text: event.target.value })} />}
+              </Field>
+              <Field label="Reward source reference (optional)">
+                {(id) => <Input id={id} value={editor.reward_reference} onChange={(event) => setEditor({ ...editor, reward_reference: event.target.value })} />}
+              </Field>
             </div>
             <p className="text-xs text-muted">Save only changes editorial content. Submit, review, approve and publish are separate workflow actions; unverified entries cannot be published.</p>
             {editor.id && <VersionHistory entryId={editor.id} kind="sunnah" />}

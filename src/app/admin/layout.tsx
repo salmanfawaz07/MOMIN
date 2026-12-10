@@ -12,9 +12,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (authError) throw new Error(`Could not validate admin session: ${authError.message}`);
   if (!user) redirect('/login?next=%2Fadmin');
 
-  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== 'aal2') redirect('/settings/privacy');
-
   const { data: loadedMembership, error } = await sb
     .from('admin_memberships')
     .select('role,is_active')
