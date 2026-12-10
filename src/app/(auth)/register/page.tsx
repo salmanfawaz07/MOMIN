@@ -24,7 +24,11 @@ export default function Page() {
   const submit = async (v: V) => {
     setError(null);
     const { data, error } = await createClient().auth.signUp({ email: v.email, password: v.password, options: { data: { display_name: v.display_name, terms_accepted: true, privacy_acknowledged: true }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/onboarding` } });
-    if (error) { setError(error.status === 429 ? 'Too many attempts. Please wait a moment and try again.' : error.message.includes('Password') ? error.message : 'We could not create the account. Please check your details and try again.'); return; }
+    if (error) {
+      const status = typeof error.status === 'number' ? ` (HTTP ${error.status})` : '';
+      setError(error.status === 429 ? 'Too many attempts. Please wait a moment and try again.' : error.message.includes('Password') ? error.message : `We could not create the account${status}. Please try again.`);
+      return;
+    }
     if (data.session) {
       const sb = createClient();
       await sb.from('profiles').update({ terms_accepted_at: new Date().toISOString() }).eq('id', data.user!.id);
