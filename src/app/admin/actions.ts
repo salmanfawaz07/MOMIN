@@ -57,7 +57,9 @@ async function authorizeSuperAdmin() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  if (!(await rateLimit(`admin-manage:${user.id}`, 20, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  const limitResult = await rateLimit(`admin-manage:${user.id}`, 20, 60_000);
+  if (limitResult === 'limited') return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  if (limitResult === 'unavailable') return { ok: false, error: 'Request protection is temporarily unavailable. Please try again shortly.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'admins.manage' });
   if (error) {
     console.error('[admin-permissions]', error);
@@ -110,7 +112,9 @@ async function authorizeContentEditor() {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
   if (authError || !user) return { ok: false, error: 'Your admin session has expired.' } as const;
-  if (!(await rateLimit(`admin-content:${user.id}`, 40, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  const limitResult = await rateLimit(`admin-content:${user.id}`, 40, 60_000);
+  if (limitResult === 'limited') return { ok: false, error: 'Too many requests. Please wait a moment.' } as const;
+  if (limitResult === 'unavailable') return { ok: false, error: 'Request protection is temporarily unavailable. Please try again shortly.' } as const;
   const { data: allowed, error } = await sb.rpc('has_admin_permission', { p_permission: 'content.edit' });
   if (error) {
     console.error('[admin-content-permissions]', error);

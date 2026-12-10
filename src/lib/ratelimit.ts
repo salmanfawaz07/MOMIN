@@ -1,4 +1,5 @@
 const hits = new Map<string, number[]>();
+export type RateLimitResult = 'allowed' | 'limited' | 'unavailable';
 
 async function upstashLimit(key: string, limit: number, windowMs: number): Promise<boolean | null> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -14,26 +15,52 @@ async function upstashLimit(key: string, limit: number, windowMs: number): Promi
       body: JSON.stringify(['EVAL', script, '1', `momin:rate:${key}`, String(windowSeconds)]),
       cache: 'no-store',
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
+        console.error('[rate-limit] Upstash returned an HTTP error', { status: response.status });
+      }
+      return null;
+    }
     const result = await response.json() as { result?: number };
     const count = Number(result.result);
-    return Number.isFinite(count) ? count <= limit : null;
-  } catch {
+    if (!Number.isFinite(count)) {
+      if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
+        console.error('[rate-limit] Upstash returned an invalid counter response');
+      }
+      return null;
+    }
+    if (count > limit && count === limit + 1 && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
+      console.warn('[rate-limit] Request limit reached', { limit, windowMs });
+    }
+    return count <= limit;
+  } catch (error) {
+    if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
+      console.error('[rate-limit] Upstash request failed', {
+        errorType: error instanceof Error ? error.name : 'unknown',
+      });
+    }
     return null;
   }
 }
 
-export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
-  const distributed = await upstashLimit(key, limit, windowMs);
-  if (distributed !== null) return distributed;
-  if (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') {
-    return false;
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  const production = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  const urlConfigured = Boolean(process.env.UPSTASH_REDIS_REST_URL);
+  const tokenConfigured = Boolean(process.env.UPSTASH_REDIS_REST_TOKEN);
+  if ((!urlConfigured || !tokenConfigured) && production) {
+    console.error('[rate-limit] Upstash configuration is missing', { urlConfigured, tokenConfigured });
+    return 'unavailable';
   }
+
+  const distributed = await upstashLimit(key, limit, windowMs);
+  if (distributed !== null) return distributed ? 'allowed' : 'limited';
+  if (production) return 'unavailable';
+
   const now = Date.now();
   const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (arr.length >= limit) { hits.set(key, arr); return false; }
+  if (arr.length >= limit) { hits.set(key, arr); return 'limited'; }
   arr.push(now);
   hits.set(key, arr);
   if (hits.size > 5000) hits.forEach((v, k) => { if (!v.some((t) => now - t < windowMs)) hits.delete(k); });
-  return true;
+  return 'allowed';
 }

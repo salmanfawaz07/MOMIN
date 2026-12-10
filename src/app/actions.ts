@@ -19,7 +19,9 @@ async function guard<T>(fn: (c: Ctx) => Promise<T>, limit = 120): Promise<Action
     const sb = await createClient();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return { ok: false, error: 'Your session has expired. Please sign in again.' };
-    if (!(await rateLimit(`act:${user.id}`, limit, 60_000))) return { ok: false, error: 'Too many requests. Please wait a moment.' };
+    const limitResult = await rateLimit(`act:${user.id}`, limit, 60_000);
+    if (limitResult === 'limited') return { ok: false, error: 'Too many requests. Please wait a moment.' };
+    if (limitResult === 'unavailable') return { ok: false, error: 'Saving is temporarily unavailable. Please try again shortly.' };
     const { data: p } = await sb.from('profiles').select('timezone, role').eq('id', user.id).maybeSingle();
     return { ok: true, data: await fn({ sb, userId: user.id, tz: p?.timezone ?? 'UTC', role: p?.role ?? 'user' }) };
   } catch (e) {

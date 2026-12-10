@@ -8,7 +8,9 @@ export async function GET() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!(await rateLimit(`export:${user.id}`, 5, 3_600_000))) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  const limitResult = await rateLimit(`export:${user.id}`, 5, 3_600_000);
+  if (limitResult === 'limited') return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  if (limitResult === 'unavailable') return NextResponse.json({ error: 'Request protection is temporarily unavailable' }, { status: 503 });
   // All reads use the user's own session, so Row Level Security guarantees only their rows are returned.
   const out: Record<string, unknown> = { exported_at: new Date().toISOString() };
   for (const t of ['profiles', 'categories', 'habits', 'habit_schedules', 'notification_preferences']) {

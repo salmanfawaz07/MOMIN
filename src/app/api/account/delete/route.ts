@@ -11,7 +11,9 @@ export async function POST(req: NextRequest) {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!(await rateLimit(`delete:${user.id}`, 5, 3_600_000))) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  const limitResult = await rateLimit(`delete:${user.id}`, 5, 3_600_000);
+  if (limitResult === 'limited') return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  if (limitResult === 'unavailable') return NextResponse.json({ error: 'Request protection is temporarily unavailable' }, { status: 503 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body.confirm !== 'string' || body.confirm.trim().toLowerCase() !== (user.email ?? '').toLowerCase()) return NextResponse.json({ error: 'Confirmation did not match' }, { status: 400 });
   try {
