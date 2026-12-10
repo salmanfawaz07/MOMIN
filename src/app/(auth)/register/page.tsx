@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { PasswordInput, siteUrl } from '@/components/auth-bits';
 import { Button, Field, Input, useToast } from '@/components/ui';
 import { registerSchema } from '@/lib/schemas.ts';
+import { signupErrorMessage } from '@/lib/signup-error';
 import { createClient } from '@/lib/supabase/client';
 
 type V = z.infer<typeof registerSchema>;
@@ -23,10 +24,16 @@ export default function Page() {
 
   const submit = async (v: V) => {
     setError(null);
-    const { data, error } = await createClient().auth.signUp({ email: v.email, password: v.password, options: { data: { display_name: v.display_name, terms_accepted: true, privacy_acknowledged: true }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/onboarding` } });
+    let result;
+    try {
+      result = await createClient().auth.signUp({ email: v.email, password: v.password, options: { data: { display_name: v.display_name, terms_accepted: true, privacy_acknowledged: true }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/onboarding` } });
+    } catch (signupError) {
+      setError(signupErrorMessage(signupError));
+      return;
+    }
+    const { data, error } = result;
     if (error) {
-      const status = typeof error.status === 'number' ? ` (HTTP ${error.status})` : '';
-      setError(error.status === 429 ? 'Too many attempts. Please wait a moment and try again.' : error.message.includes('Password') ? error.message : `We could not create the account${status}. Please try again.`);
+      setError(signupErrorMessage(error));
       return;
     }
     if (data.session) {

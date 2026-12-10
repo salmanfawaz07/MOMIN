@@ -15,4 +15,6 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
   );
 });
 export const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/home');
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
+export const siteUrl = () => typeof window !== 'undefined'
+  ? window.location.origin
+  : (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
