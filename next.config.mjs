@@ -14,12 +14,6 @@ const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   images: { remotePatterns: supabaseHost ? [{ protocol: 'https', hostname: supabaseHost }] : [] },
-  async headers() { return [
-    { source: '/(.*)', headers: securityHeaders },
-    { source: '/parental-consent/verify', headers: [
-      { key: 'Referrer-Policy', value: 'no-referrer' },
-      { key: 'Cache-Control', value: 'no-store' },
-    ] },
-  ]; },
+  async headers() { return [{ source: '/(.*)', headers: securityHeaders }]; },
 };
 export default nextConfig;

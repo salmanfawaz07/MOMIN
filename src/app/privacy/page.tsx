@@ -21,9 +21,8 @@ Your privacy matters to us.
 4. Sharing: We do not sell your personal information. Data may be processed by trusted service providers to operate MOMIN.
 5. Security: We use appropriate security measures to protect your personal information.
 6. Third Parties: MOMIN uses services such as Supabase and Vercel to provide its features.
-7. Parental Consent: Users below 18 require valid parental or legal guardian consent, and related information may be processed to manage that consent.
-8. Your Rights: You may request access, correction or deletion of your personal information, subject to applicable laws.
-9. Updates: This Privacy Policy may be updated as MOMIN evolves.
+7. Your Rights: You may request access, correction or deletion of your personal information, subject to applicable laws.
+8. Updates: This Privacy Policy may be updated as MOMIN evolves.
 
 Privacy Contact: mohammedsalmanfawaz@gmail.com`;
   return (

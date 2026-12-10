@@ -8,11 +8,7 @@ import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/praye
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
 import { compassHeadingFromAlpha, magneticHeadingToTrue, qiblaBearing, qiblaTurn, shortestAngleDelta } from '../src/lib/qibla.ts';
 import { prayerReminderDueAt } from '../src/lib/notification-schedule.ts';
-import { ageFromDateOfBirth, validDateOfBirth } from '../src/lib/age.ts';
 import { activeDhikrBead, dhikrProgressPercent, incrementDhikrCount, isDhikrTargetReached, resetDhikrCount, tasbihBeadPositions, undoDhikrCount } from '../src/lib/dhikr-tasbih.ts';
-import { parentalConsentRequestEmail } from '../src/lib/parental-consent-email-content.ts';
-import { isConsentVerificationRequestActive, isConsentVerificationTokenFormatValid } from '../src/lib/parental-consent-validation.ts';
-import { readSendPulseConfiguration, sendSendPulseEmail } from '../src/lib/sendpulse-api.ts';
 import { canEditIslamicMonths, canPublishIslamicMonths, isPublishedIslamicMonthContent, ISLAMIC_MONTHS } from '../src/lib/islamic-months.ts';
 import { THEME_IDS, THEME_OPTIONS, resolveTheme } from '../src/lib/themes.ts';
 
@@ -20,29 +16,8 @@ const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
 const map = (...e: [string, CompletionLite][]) => new Map(e);
 
-test('date of birth validation and age calculation use calendar birthdays', () => {
-  const today = new Date('2026-12-10T12:00:00.000Z');
-  assert.equal(ageFromDateOfBirth('2008-12-10', today), 18);
-  assert.equal(ageFromDateOfBirth('2008-12-11', today), 17);
-  assert.equal(ageFromDateOfBirth('2013-12-10', today), 13);
-  assert.equal(validDateOfBirth('2026-12-11', today), false);
-  assert.equal(validDateOfBirth('2026-02-29', today), false);
-  assert.equal(ageFromDateOfBirth('not-a-date', today), null);
-});
-
-test('registration requires adult acceptance or valid under-18 guardian details', () => {
-  const dateForAge = (age: number) => {
-    const now = new Date();
-    return `${now.getUTCFullYear() - age}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
-  };
-  const minor = {
-    date_of_birth: dateForAge(17),
-    guardian_name: 'Parent Example',
-    guardian_email: 'parent@example.com',
-    relationship: 'parent',
-  };
-  const adult = {
-    date_of_birth: dateForAge(18),
+test('registration requires account details and policy acknowledgements without collecting age or guardian details', () => {
+  const account = {
     display_name: 'Momin User',
     email: 'user@example.com',
     password: 'secure-password',
@@ -50,139 +25,11 @@ test('registration requires adult acceptance or valid under-18 guardian details'
     terms: true,
     privacy: true,
   };
-  assert.equal(registerSchema.safeParse(minor).success, true);
-  assert.equal(registerSchema.safeParse({ ...minor, guardian_email: 'not-an-email' }).success, false);
-  assert.equal(registerSchema.safeParse({ ...minor, date_of_birth: '2026-02-30' }).success, false);
-  assert.equal(registerSchema.safeParse(adult).success, true);
-  assert.equal(registerSchema.safeParse({ ...adult, terms: false }).success, false);
-  assert.equal(registerSchema.safeParse({ ...adult, date_of_birth: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) }).success, false);
-});
-
-test('SendPulse configuration requires every server credential and verified sender setting', () => {
-  assert.throws(
-    () => readSendPulseConfiguration({}),
-    /SENDPULSE_API_USER, SENDPULSE_API_SECRET, SENDPULSE_FROM_EMAIL, SENDPULSE_FROM_NAME/,
-  );
-  assert.deepEqual(readSendPulseConfiguration({
-    SENDPULSE_API_USER: ' client-id ',
-    SENDPULSE_API_SECRET: ' client-secret ',
-    SENDPULSE_FROM_EMAIL: 'consent@example.com',
-    SENDPULSE_FROM_NAME: 'MOMIN',
-  }), {
-    apiUser: 'client-id',
-    apiSecret: 'client-secret',
-    fromEmail: 'consent@example.com',
-    fromName: 'MOMIN',
-  });
-});
-
-test('SendPulse sends transactional email using OAuth and preserves sender, text, HTML, and reply-to', async () => {
-  const config = readSendPulseConfiguration({
-    SENDPULSE_API_USER: 'client-id',
-    SENDPULSE_API_SECRET: 'client-secret',
-    SENDPULSE_FROM_EMAIL: 'consent@example.com',
-    SENDPULSE_FROM_NAME: 'MOMIN',
-  });
-  const calls: { url: string; init?: RequestInit }[] = [];
-  const responses = [
-    new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 }),
-    new Response(JSON.stringify({ result: true, id: 'message-id' }), { status: 200 }),
-  ];
-  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(input), init });
-    const response = responses.shift();
-    assert.ok(response);
-    return response;
-  }) as typeof fetch;
-  await sendSendPulseEmail(config, {
-    to: 'parent@example.com',
-    subject: 'Consent request',
-    text: 'Review the request.',
-    html: '<p>Review the request.</p>',
-    replyTo: { email: 'support@example.com', name: 'MOMIN Support' },
-  }, fetcher);
-
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].url, 'https://api.sendpulse.com/oauth/access_token');
-  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
-    grant_type: 'client_credentials',
-    client_id: 'client-id',
-    client_secret: 'client-secret',
-  });
-  assert.equal(calls[1].url, 'https://api.sendpulse.com/smtp/emails');
-  assert.equal(new Headers(calls[1].init?.headers).get('authorization'), 'Bearer access-token');
-  const payload = JSON.parse(String(calls[1].init?.body));
-  assert.deepEqual(payload.email.from, { name: 'MOMIN', email: 'consent@example.com' });
-  assert.deepEqual(payload.email.to, [{ email: 'parent@example.com' }]);
-  assert.equal(payload.email.subject, 'Consent request');
-  assert.equal(payload.email.text, 'Review the request.');
-  assert.equal(Buffer.from(payload.email.html, 'base64').toString('utf8'), '<p>Review the request.</p>');
-  assert.deepEqual(payload.email.reply_to, { name: 'MOMIN Support', email: 'support@example.com' });
-});
-
-test('SendPulse authentication and provider errors reject without a real email request succeeding', async () => {
-  const config = readSendPulseConfiguration({
-    SENDPULSE_API_USER: 'client-id',
-    SENDPULSE_API_SECRET: 'client-secret',
-    SENDPULSE_FROM_EMAIL: 'consent@example.com',
-    SENDPULSE_FROM_NAME: 'MOMIN',
-  });
-  const email = { to: 'parent@example.com', subject: 'Test', text: 'Text', html: '<p>Text</p>' };
-  await assert.rejects(
-    sendSendPulseEmail(config, email, (async () => new Response('{}', { status: 401 })) as typeof fetch),
-    /SendPulse authentication failed \(401\)/,
-  );
-
-  let calls = 0;
-  const providerErrorFetcher = (async () => {
-    calls += 1;
-    return calls === 1
-      ? new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 })
-      : new Response(JSON.stringify({ message: 'Sender not verified' }), { status: 422 });
-  }) as typeof fetch;
-  await assert.rejects(sendSendPulseEmail(config, email, providerErrorFetcher), /email request failed \(422\)/);
-  assert.equal(calls, 2);
-});
-
-test('parental consent request email is delivered with the secure review link and MOMIN template', async () => {
-  const config = readSendPulseConfiguration({
-    SENDPULSE_API_USER: 'client-id',
-    SENDPULSE_API_SECRET: 'client-secret',
-    SENDPULSE_FROM_EMAIL: 'consent@example.com',
-    SENDPULSE_FROM_NAME: 'MOMIN',
-  });
-  const token = 'a'.repeat(43);
-  const message = parentalConsentRequestEmail(
-    'parent@example.com',
-    `https://momin.example/parental-consent/verify?token=${token}`,
-    30,
-  );
-  let sentPayload: { email: Record<string, unknown> } | undefined;
-  let calls = 0;
-  const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
-    calls += 1;
-    if (calls === 1) return new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 });
-    sentPayload = JSON.parse(String(init?.body));
-    return new Response(JSON.stringify({ result: true }), { status: 200 });
-  }) as typeof fetch;
-  await sendSendPulseEmail(config, message, fetcher);
-  assert.equal(calls, 2);
-  assert.equal(message.to, 'parent@example.com');
-  assert.match(message.subject, /MOMIN/);
-  assert.match(message.text, /expires in 30 minutes/);
-  assert.match(message.text, new RegExp(token));
-  assert.match(Buffer.from(String(sentPayload?.email.html), 'base64').toString('utf8'), /Review request/);
-});
-
-test('parental consent verification rejects malformed, expired, used, and invalid-expiry links', () => {
-  const token = 'a'.repeat(43);
-  assert.equal(isConsentVerificationTokenFormatValid(token), true);
-  assert.equal(isConsentVerificationTokenFormatValid('short'), false);
-  assert.equal(isConsentVerificationTokenFormatValid(null), false);
-  assert.equal(isConsentVerificationRequestActive('pending', '2026-12-10T08:30:00.000Z', Date.parse('2026-12-10T08:00:00.000Z')), true);
-  assert.equal(isConsentVerificationRequestActive('pending', '2026-12-10T07:59:59.999Z', Date.parse('2026-12-10T08:00:00.000Z')), false);
-  assert.equal(isConsentVerificationRequestActive('email_verified', '2026-12-10T08:30:00.000Z', Date.parse('2026-12-10T08:00:00.000Z')), false);
-  assert.equal(isConsentVerificationRequestActive('pending', 'not-a-date', Date.parse('2026-12-10T08:00:00.000Z')), false);
+  assert.equal(registerSchema.safeParse(account).success, true);
+  assert.equal(registerSchema.safeParse({ ...account, terms: false }).success, false);
+  assert.equal(registerSchema.safeParse({ ...account, privacy: false }).success, false);
+  assert.equal(registerSchema.safeParse({ ...account, date_of_birth: '2000-01-01' }).success, false);
+  assert.equal(registerSchema.safeParse({ ...account, guardian_email: 'parent@example.com' }).success, false);
 });
 
 test('habit descriptions have no application length cap', () => {

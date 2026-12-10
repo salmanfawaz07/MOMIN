@@ -18,7 +18,6 @@
 - [Terms](https://mominofficial.in/terms): Terms of service.
 - [Privacy](https://mominofficial.in/privacy): Privacy policy.
 - [Account deletion](https://mominofficial.in/account-deletion): Account deletion and retention information.
-- [Child safety](https://mominofficial.in/child-safety): Child safety and age policy.
 - [Community guidelines](https://mominofficial.in/community-guidelines): Community conduct and safety guidance.
 - [Cookies](https://mominofficial.in/cookies): Cookie and browser storage disclosure.
 - [Copyright](https://mominofficial.in/copyright): Copyright and intellectual property information.

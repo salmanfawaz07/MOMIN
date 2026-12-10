@@ -8,10 +8,11 @@ Collection is used for account and feature operation, synchronization, reminders
 
 Data access is intended to be restricted by Supabase RLS and server authorization. Uploaded private media uses signed or restricted access patterns. No absolute deletion or security guarantee is made. Backup retention and account-deletion cascades require staging verification.
 
+The current signup flow does not collect dates of birth or guardian information and does not implement a parental-consent workflow. This does not determine legal eligibility or remove any obligations that may apply to children’s data; obtain jurisdiction-specific legal review before offering the service to minors.
+
 Before launch the operator must publish:
 - legal operator name and registered address;
 - Indian privacy/grievance contact;
-- age threshold;
 - category-specific retention periods;
 - confirmed processing regions and transfer safeguards;
 - consent and withdrawal controls;

@@ -4,7 +4,6 @@ import { SITE_ORIGIN } from '@/lib/site';
 const publicPaths = [
   '/',
   '/account-deletion',
-  '/child-safety',
   '/community-guidelines',
   '/cookies',
   '/copyright',

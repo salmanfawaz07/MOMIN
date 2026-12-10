@@ -20,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
         '/login',
         '/messages',
         '/onboarding',
-        '/parental-consent',
         '/profile',
         '/qibla',
         '/register',

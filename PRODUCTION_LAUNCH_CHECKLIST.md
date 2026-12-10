@@ -17,7 +17,7 @@
 | Dependency audit | NOT TESTED | Run `npm audit`; update only safe compatible dependencies. |
 | Secret scan | PARTIAL/NOT TESTED | No real secret found in tracked source search; scan full Git history with gitleaks/trufflehog. |
 | `.env.example` | PASS | Placeholder-only server/browser variables documented. |
-| SendPulse credentials and sender verification | NOT TESTED | Configure API client credentials and a verified sender in SendPulse, set server-only Vercel variables, then verify delivery with an approved real test email before launch. |
+| SendPulse credentials and sender verification | NOT APPLICABLE | Parental-consent email workflow and its SendPulse integration have been removed. |
 | Distributed rate limits | NOT TESTED | Configure Upstash REST variables; verify across multiple instances. |
 | RLS cross-account tests | NOT TESTED | Requires isolated Supabase staging accounts. |
 | Storage cross-account tests | NOT TESTED | Verify avatar/community/deen-media buckets and signed URLs. |
@@ -33,4 +33,4 @@
 | Indian legal matrix | LEGAL REVIEW | Qualified Indian technology/privacy counsel must confirm classifications and dates. |
 | Content licences | LEGAL REVIEW | Collect rights evidence for Quran, Hadith, images, audio and fonts. |
 | Staging deployment | NOT TESTED | Human approval and staging environment required. |
-| Production merge/deployment | FAIL (prohibited until approval) | Do not merge or deploy automatically. |
+| Production merge/deployment | BLOCKED | Age/consent removal is awaiting manual application of `0027_remove_age_parental_consent_enforcement.sql` before deployment so signup is not interrupted. |

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { isValidTimezone, isValidYMD } from './dates.ts';
-import { ageFromDateOfBirth, validDateOfBirth } from './age.ts';
 import { ISLAMIC_MONTHS } from './islamic-months.ts';
 import { THEME_IDS } from './themes.ts';
 
@@ -201,32 +200,15 @@ export const hijriMonthSchema = z.number().int().min(1).max(ISLAMIC_MONTHS.lengt
 export const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address');
 export const passwordSchema = z.string().min(8, 'At least 8 characters').max(72, 'At most 72 characters');
 export const registerSchema = z.object({
-  date_of_birth: z.string().refine((value) => validDateOfBirth(value), 'Enter a valid date of birth that is not in the future'),
-  display_name: z.string().trim().max(60).optional(),
-  email: emailSchema.optional(),
-  password: passwordSchema.optional(),
-  confirm: z.string().optional(),
-  terms: z.boolean().optional(),
-  privacy: z.boolean().optional(),
-  guardian_name: z.string().trim().max(160).optional(),
-  guardian_email: emailSchema.optional(),
-  relationship: z.enum(['parent', 'legal_guardian']).optional(),
-}).superRefine((value, ctx) => {
-  const age = ageFromDateOfBirth(value.date_of_birth);
-  if (age === null) return;
-  const add = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
-  if (age >= 18) {
-    if (!value.display_name?.trim()) add('display_name', 'Required');
-    if (!value.email) add('email', 'Enter a valid email address');
-    if (!value.password) add('password', 'Enter a valid password');
-    if (value.password !== value.confirm) add('confirm', 'Passwords do not match');
-    if (value.terms !== true) add('terms', 'You must accept the terms to continue');
-    if (value.privacy !== true) add('privacy', 'You must acknowledge the privacy notice to continue');
-  } else {
-    if (!value.guardian_name?.trim() || value.guardian_name.trim().length < 2) add('guardian_name', 'Enter the parent or legal guardian full name');
-    if (!value.guardian_email) add('guardian_email', 'Enter a valid parent or legal guardian email');
-    if (!value.relationship) add('relationship', 'Choose Parent or Legal Guardian');
-  }
+  display_name: z.string().trim().min(1, 'Required').max(60),
+  email: emailSchema,
+  password: passwordSchema,
+  confirm: z.string(),
+  terms: z.boolean().refine((value) => value, 'You must accept the terms to continue'),
+  privacy: z.boolean().refine((value) => value, 'You must acknowledge the privacy notice to continue'),
+}).strict().refine((value) => value.password === value.confirm, {
+  path: ['confirm'],
+  message: 'Passwords do not match',
 });
 export const loginSchema = z.object({ email: emailSchema, password: z.string().min(1, 'Required') });
 export const resetSchema = z.object({ password: passwordSchema, confirm: z.string() }).refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' });
