@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand';
+import { publicPageMetadata } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Privacy' };
+export const metadata = publicPageMetadata(
+  'Privacy',
+  'Learn what information MOMIN processes, why it is used, and how your privacy is protected.',
+  '/privacy',
+);
 
 export default function Page() {
   const body = `MOMIN Privacy Policy

@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand';
+import { publicPageMetadata } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Terms' };
+export const metadata = publicPageMetadata(
+  'Terms',
+  'Review the terms for using MOMIN, including accounts, community participation, and service use.',
+  '/terms',
+);
 
 export default function Page() {
   const body = `MOMIN Terms of Service
