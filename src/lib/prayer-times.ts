@@ -39,8 +39,13 @@ export async function fetchPrayerTimes(
   url.searchParams.set('longitude', String(longitude));
   url.searchParams.set('method', String(METHODS[calculationMethod]));
   url.searchParams.set('school', asrMethod === 'hanafi' ? '1' : '0');
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Prayer times are temporarily unavailable.');
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new Error('Prayer times are temporarily unavailable. Check your connection and try again.');
+  }
+  if (!response.ok) throw new Error('Prayer times are temporarily unavailable. Please try again later.');
   const result = await response.json();
   const timings = result?.data?.timings;
   if (!timings) throw new Error('Prayer times were not returned.');

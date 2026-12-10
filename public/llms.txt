@@ -1,0 +1,31 @@
+# MOMIN
+
+> MOMIN is a faith-centered habit and personal-growth app for building meaningful routines, learning, and living with purpose.
+
+## Features
+
+- Habit schedules, goals, completion tracking, and streaks.
+- Location-based prayer schedules with configurable calculation and Asr methods.
+- In-app Islamic learning, including Quran verses, Sunnah, Dhikr, Dua, and Tasbih.
+- Personal insights for daily, weekly, and monthly completion, habit consistency, and category performance.
+- A Hijri calendar with Hijri dates and a month countdown.
+- Community posts, opt-in profiles, member discovery and following, and one-to-one messaging.
+- Seven appearance themes.
+
+## Public pages
+
+- [Home](https://mominofficial.in/): Public introduction to MOMIN.
+- [Terms](https://mominofficial.in/terms): Terms of service.
+- [Privacy](https://mominofficial.in/privacy): Privacy policy.
+- [Account deletion](https://mominofficial.in/account-deletion): Account deletion and retention information.
+- [Child safety](https://mominofficial.in/child-safety): Child safety and age policy.
+- [Community guidelines](https://mominofficial.in/community-guidelines): Community conduct and safety guidance.
+- [Cookies](https://mominofficial.in/cookies): Cookie and browser storage disclosure.
+- [Copyright](https://mominofficial.in/copyright): Copyright and intellectual property information.
+- [Grievance and complaints](https://mominofficial.in/grievance): Published complaint and contact information.
+- [Content reporting](https://mominofficial.in/report-content): Information about reporting content.
+- [Security](https://mominofficial.in/security): Security and responsible disclosure information.
+
+## Contact
+
+Published contact email: mohammedsalmanfawaz@gmail.com

@@ -34,6 +34,7 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
   const [prayerNotifications, setPrayerNotifications] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     createClient().from('prayer_preferences').select('*').maybeSingle().then(({ data, error: loadError }) => {
       if (loadError) {
@@ -85,7 +86,9 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
         timezone: existing.timezone || deviceTimezone(),
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Prayer settings could not be saved.');
+      setError(cause instanceof TypeError
+        ? 'Prayer settings could not be saved. Check your connection and try again.'
+        : cause instanceof Error ? cause.message : 'Prayer settings could not be saved.');
     } finally {
       setBusy(false);
     }
@@ -98,6 +101,7 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     setPlaces([]);
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query.trim())}`;
@@ -107,7 +111,9 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
       setPlaces(result);
       if (result.length === 0) setError('No matching places found. Try a nearby city or a more specific name.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not search for that place.');
+      setError(cause instanceof TypeError
+        ? 'Place search could not connect. Check your connection and try again.'
+        : cause instanceof Error ? cause.message : 'Could not search for that place.');
     } finally {
       setBusy(false);
     }
@@ -116,17 +122,34 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
   const saveManualPlace = async (place: Place) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const latitude = Number(place.lat), longitude = Number(place.lon);
-      const timezone = deviceTimezone();
-      const result = await fetchPrayerTimes(latitude, longitude, timezone, method, asr);
-      if (!result.timezoneDetected) throw new Error('The place was found, but its timezone could not be determined. Try another location.');
-      const actualTimezone = result.timezone;
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new Error('The selected place returned invalid coordinates. Try another location.');
+      }
+      const fallbackTimezone = deviceTimezone();
+      let actualTimezone = fallbackTimezone;
+      let usedFallbackTimezone = false;
+      try {
+        const result = await fetchPrayerTimes(latitude, longitude, fallbackTimezone, method, asr);
+        if (result.timezoneDetected) actualTimezone = result.timezone;
+        else usedFallbackTimezone = true;
+      } catch {
+        usedFallbackTimezone = true;
+      }
       new Intl.DateTimeFormat('en', { timeZone: actualTimezone });
       const saved = await save({ latitude, longitude, location_name: placeName(place), timezone: actualTimezone });
-      if (saved) setPlaces([]);
+      if (saved) {
+        setPlaces([]);
+        if (usedFallbackTimezone) {
+          setNotice("Location saved with your device timezone because the prayer-time service could not determine this place's timezone. Prayer times may differ if this place is in another timezone.");
+        }
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The place timezone could not be determined. Try another location.');
+      setError(cause instanceof TypeError
+        ? 'Could not save this location. Check your connection and try again.'
+        : cause instanceof Error ? cause.message : 'Could not save this location.');
     } finally {
       setBusy(false);
     }
@@ -146,7 +169,9 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
       if (!saved) setPrayerNotifications(!enabled);
     } catch (cause) {
       setPrayerNotifications(!enabled);
-      setError(cause instanceof Error ? cause.message : 'Prayer reminder preference could not be saved.');
+      setError(cause instanceof TypeError
+        ? 'Prayer reminder preference could not be saved. Check your connection and try again.'
+        : cause instanceof Error ? cause.message : 'Prayer reminder preference could not be saved.');
     } finally {
       setBusy(false);
     }
@@ -168,6 +193,7 @@ export function PrayerLocationEditor({ onSaved }: { onSaved: (choice: Choice) =>
     </div>
     {busy && <p role="status" className="text-sm text-muted">Searching for your place and updating prayer settings…</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    {notice && <p role="status" className="text-sm text-muted">{notice}</p>}
     {places.length > 0 && <ul className="space-y-1" aria-label="Place search results">{places.map(place => <li key={`${place.lat}:${place.lon}`}>
       <button disabled={busy} onClick={() => saveManualPlace(place)} className="w-full rounded-md border border-line/10 px-3 py-2 text-left text-sm hover:bg-line/5 disabled:opacity-50">
         <span className="block">{place.display_name}</span>
