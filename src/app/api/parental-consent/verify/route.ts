@@ -2,12 +2,12 @@ import { cookies } from 'next/headers';
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isConsentVerificationRequestActive, isConsentVerificationTokenFormatValid } from '@/lib/parental-consent-validation';
 import { tokenHash } from '@/lib/parental-consent-server';
 import { rateLimit } from '@/lib/ratelimit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
-const TOKEN = /^[A-Za-z0-9_-]{40,60}$/;
 const PARENT_COOKIE = 'momin-parent-consent-session';
 const PARENT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -18,10 +18,21 @@ export async function POST(request: Request) {
   }
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid link.' }, { status: 400 }); }
-  const parsed = z.object({ token: z.string().regex(TOKEN) }).safeParse(body);
+  const parsed = z.object({ token: z.string().refine(isConsentVerificationTokenFormatValid) }).safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: 'This consent link is invalid or expired.' }, { status: 400 });
   const session = randomBytes(32).toString('base64url');
   const admin = createAdminClient();
+  const { data: candidate, error: candidateError } = await admin.from('parental_consent_requests')
+    .select('status,token_expires_at')
+    .eq('verification_token_hash', tokenHash(parsed.data.token))
+    .maybeSingle();
+  if (candidateError) {
+    console.error('[parent-consent-verify-lookup]', candidateError);
+    return NextResponse.json({ error: 'Could not verify this consent link.' }, { status: 500 });
+  }
+  if (!candidate || !isConsentVerificationRequestActive(candidate.status, candidate.token_expires_at)) {
+    return NextResponse.json({ error: 'This consent link is invalid, expired or already used.' }, { status: 400 });
+  }
   const { data, error } = await admin.from('parental_consent_requests').update({
     status: 'email_verified',
     email_verified_at: new Date().toISOString(),

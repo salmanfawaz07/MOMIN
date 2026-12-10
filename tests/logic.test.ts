@@ -1,15 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn } from '../src/lib/dates.ts';
+import { addDays, diffDays, startOfWeek, todayIn, minutesNowIn, isValidYMD, addMonths, endOfMonth, formatTime, hijriDateIn, nextRamadanBoundary } from '../src/lib/dates.ts';
 import { aggregateDays, dailyWorshipStreak, habitDayStates, habitStreak, isScheduledOn, overallStreaks, statusFromValue, versionFor, type CompletionLite, type ScheduleVersion, type WorshipCompletion } from '../src/lib/schedule.ts';
 import { heatLevel, summarize, bucketDays, weekdayVsWeekend } from '../src/lib/analytics.ts';
-import { communityUsernameSchema, habitSchema, registerSchema } from '../src/lib/schemas.ts';
+import { communityUsernameSchema, habitSchema, hijriMonthSchema, islamicMonthContentSchema, publishIslamicMonthContentSchema, registerSchema } from '../src/lib/schemas.ts';
 import { fetchPrayerTimes, minutesOfTime, prayerTimeFor } from '../src/lib/prayer-times.ts';
 import { trustedAuthCallbackUrl } from '../src/lib/native-links.ts';
 import { compassHeadingFromAlpha, magneticHeadingToTrue, qiblaBearing, qiblaTurn, shortestAngleDelta } from '../src/lib/qibla.ts';
 import { prayerReminderDueAt } from '../src/lib/notification-schedule.ts';
 import { ageFromDateOfBirth, validDateOfBirth } from '../src/lib/age.ts';
 import { activeDhikrBead, dhikrProgressPercent, incrementDhikrCount, isDhikrTargetReached, resetDhikrCount, tasbihBeadPositions, undoDhikrCount } from '../src/lib/dhikr-tasbih.ts';
+import { parentalConsentRequestEmail } from '../src/lib/parental-consent-email-content.ts';
+import { isConsentVerificationRequestActive, isConsentVerificationTokenFormatValid } from '../src/lib/parental-consent-validation.ts';
+import { readSendPulseConfiguration, sendSendPulseEmail } from '../src/lib/sendpulse-api.ts';
+import { canEditIslamicMonths, canPublishIslamicMonths, isPublishedIslamicMonthContent, ISLAMIC_MONTHS } from '../src/lib/islamic-months.ts';
+import { THEME_IDS, THEME_OPTIONS, resolveTheme } from '../src/lib/themes.ts';
 
 const ver = (o: Partial<ScheduleVersion> = {}): ScheduleVersion => ({ habit_id: 'h', effective_from: '2026-11-01', recurrence_type: 'daily', selected_days: [], weekly_target: null, interval_days: null, start_date: '2026-11-01', end_date: null, active: true, ...o });
 const comp = (d: string, status: 'completed' | 'partial' = 'completed'): [string, CompletionLite] => [d, { habit_id: 'h', local_date: d, status }];
@@ -53,6 +58,133 @@ test('registration requires adult acceptance or valid under-18 guardian details'
   assert.equal(registerSchema.safeParse({ ...adult, date_of_birth: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) }).success, false);
 });
 
+test('SendPulse configuration requires every server credential and verified sender setting', () => {
+  assert.throws(
+    () => readSendPulseConfiguration({}),
+    /SENDPULSE_API_USER, SENDPULSE_API_SECRET, SENDPULSE_FROM_EMAIL, SENDPULSE_FROM_NAME/,
+  );
+  assert.deepEqual(readSendPulseConfiguration({
+    SENDPULSE_API_USER: ' client-id ',
+    SENDPULSE_API_SECRET: ' client-secret ',
+    SENDPULSE_FROM_EMAIL: 'consent@example.com',
+    SENDPULSE_FROM_NAME: 'MOMIN',
+  }), {
+    apiUser: 'client-id',
+    apiSecret: 'client-secret',
+    fromEmail: 'consent@example.com',
+    fromName: 'MOMIN',
+  });
+});
+
+test('SendPulse sends transactional email using OAuth and preserves sender, text, HTML, and reply-to', async () => {
+  const config = readSendPulseConfiguration({
+    SENDPULSE_API_USER: 'client-id',
+    SENDPULSE_API_SECRET: 'client-secret',
+    SENDPULSE_FROM_EMAIL: 'consent@example.com',
+    SENDPULSE_FROM_NAME: 'MOMIN',
+  });
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const responses = [
+    new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 }),
+    new Response(JSON.stringify({ result: true, id: 'message-id' }), { status: 200 }),
+  ];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(input), init });
+    const response = responses.shift();
+    assert.ok(response);
+    return response;
+  }) as typeof fetch;
+  await sendSendPulseEmail(config, {
+    to: 'parent@example.com',
+    subject: 'Consent request',
+    text: 'Review the request.',
+    html: '<p>Review the request.</p>',
+    replyTo: { email: 'support@example.com', name: 'MOMIN Support' },
+  }, fetcher);
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, 'https://api.sendpulse.com/oauth/access_token');
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    grant_type: 'client_credentials',
+    client_id: 'client-id',
+    client_secret: 'client-secret',
+  });
+  assert.equal(calls[1].url, 'https://api.sendpulse.com/smtp/emails');
+  assert.equal(new Headers(calls[1].init?.headers).get('authorization'), 'Bearer access-token');
+  const payload = JSON.parse(String(calls[1].init?.body));
+  assert.deepEqual(payload.email.from, { name: 'MOMIN', email: 'consent@example.com' });
+  assert.deepEqual(payload.email.to, [{ email: 'parent@example.com' }]);
+  assert.equal(payload.email.subject, 'Consent request');
+  assert.equal(payload.email.text, 'Review the request.');
+  assert.equal(Buffer.from(payload.email.html, 'base64').toString('utf8'), '<p>Review the request.</p>');
+  assert.deepEqual(payload.email.reply_to, { name: 'MOMIN Support', email: 'support@example.com' });
+});
+
+test('SendPulse authentication and provider errors reject without a real email request succeeding', async () => {
+  const config = readSendPulseConfiguration({
+    SENDPULSE_API_USER: 'client-id',
+    SENDPULSE_API_SECRET: 'client-secret',
+    SENDPULSE_FROM_EMAIL: 'consent@example.com',
+    SENDPULSE_FROM_NAME: 'MOMIN',
+  });
+  const email = { to: 'parent@example.com', subject: 'Test', text: 'Text', html: '<p>Text</p>' };
+  await assert.rejects(
+    sendSendPulseEmail(config, email, (async () => new Response('{}', { status: 401 })) as typeof fetch),
+    /SendPulse authentication failed \(401\)/,
+  );
+
+  let calls = 0;
+  const providerErrorFetcher = (async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 })
+      : new Response(JSON.stringify({ message: 'Sender not verified' }), { status: 422 });
+  }) as typeof fetch;
+  await assert.rejects(sendSendPulseEmail(config, email, providerErrorFetcher), /email request failed \(422\)/);
+  assert.equal(calls, 2);
+});
+
+test('parental consent request email is delivered with the secure review link and MOMIN template', async () => {
+  const config = readSendPulseConfiguration({
+    SENDPULSE_API_USER: 'client-id',
+    SENDPULSE_API_SECRET: 'client-secret',
+    SENDPULSE_FROM_EMAIL: 'consent@example.com',
+    SENDPULSE_FROM_NAME: 'MOMIN',
+  });
+  const token = 'a'.repeat(43);
+  const message = parentalConsentRequestEmail(
+    'parent@example.com',
+    `https://momin.example/parental-consent/verify?token=${token}`,
+    30,
+  );
+  let sentPayload: { email: Record<string, unknown> } | undefined;
+  let calls = 0;
+  const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    if (calls === 1) return new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 });
+    sentPayload = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ result: true }), { status: 200 });
+  }) as typeof fetch;
+  await sendSendPulseEmail(config, message, fetcher);
+  assert.equal(calls, 2);
+  assert.equal(message.to, 'parent@example.com');
+  assert.match(message.subject, /MOMIN/);
+  assert.match(message.text, /expires in 30 minutes/);
+  assert.match(message.text, new RegExp(token));
+  assert.match(Buffer.from(String(sentPayload?.email.html), 'base64').toString('utf8'), /Review request/);
+});
+
+test('parental consent verification rejects malformed, expired, used, and invalid-expiry links', () => {
+  const token = 'a'.repeat(43);
+  assert.equal(isConsentVerificationTokenFormatValid(token), true);
+  assert.equal(isConsentVerificationTokenFormatValid('short'), false);
+  assert.equal(isConsentVerificationTokenFormatValid(null), false);
+  assert.equal(isConsentVerificationRequestActive('pending', '2026-12-10T08:30:00.000Z', Date.parse('2026-12-10T08:00:00.000Z')), true);
+  assert.equal(isConsentVerificationRequestActive('pending', '2026-12-10T07:59:59.999Z', Date.parse('2026-12-10T08:00:00.000Z')), false);
+  assert.equal(isConsentVerificationRequestActive('email_verified', '2026-12-10T08:30:00.000Z', Date.parse('2026-12-10T08:00:00.000Z')), false);
+  assert.equal(isConsentVerificationRequestActive('pending', 'not-a-date', Date.parse('2026-12-10T08:00:00.000Z')), false);
+});
+
 test('habit descriptions have no application length cap', () => {
   const habit = { name: 'Test habit', habit_type: 'checkbox', recurrence_type: 'daily', start_date: '2026-11-30' };
   assert.equal(habitSchema.safeParse({ ...habit, description: 'x'.repeat(100_000) }).success, true);
@@ -91,6 +223,84 @@ test('Hijri date follows the user timezone and Umm al-Qura calendar', () => {
   assert.equal(hijri!.year > 1400, true);
   assert.equal(typeof hijri!.monthName, 'string');
   assert.equal(hijriDateIn('Not/A_Timezone', instant), null);
+});
+
+test('Ramadan boundary follows local Umm al-Qura dates and advances through Ramadan', () => {
+  const now = new Date('2026-12-03T20:00:00.000Z');
+  for (const timezone of ['UTC', 'Asia/Kolkata', 'America/Los_Angeles']) {
+    const boundary = nextRamadanBoundary(now, timezone);
+    assert.ok(boundary && boundary.at.getTime() > now.getTime());
+    const hijriAtBoundary = hijriDateIn(timezone, new Date(boundary!.at.getTime() + 60_000));
+    assert.equal(hijriAtBoundary?.month, 9);
+    assert.equal(hijriAtBoundary?.day, 1);
+  }
+
+  let ramadanDay: Date | null = null;
+  for (let offset = 0; offset < 500 && !ramadanDay; offset += 1) {
+    const candidate = new Date(Date.UTC(2026, 0, 1 + offset, 12));
+    const date = hijriDateIn('Asia/Kolkata', candidate);
+    if (date?.month === 9 && date.day === 15) ramadanDay = candidate;
+  }
+  assert.ok(ramadanDay);
+  const ending = nextRamadanBoundary(ramadanDay!, 'Asia/Kolkata');
+  assert.equal(ending?.phase, 'ongoing');
+  const nextHijriMonth = ending && hijriDateIn('Asia/Kolkata', new Date(ending.at.getTime() + 60_000));
+  assert.equal(nextHijriMonth?.month, 10);
+  assert.equal(nextHijriMonth?.day, 1);
+});
+
+test('theme choices, Islamic month drafts, publication checks, and admin roles are constrained', () => {
+  assert.deepEqual(THEME_IDS, ['emerald', 'burgundy', 'ivory', 'earth', 'midnight', 'amethyst', 'rose-pink']);
+  assert.deepEqual(THEME_OPTIONS.map(({ color }) => color), ['#073B2D', '#641E35', '#F4EEDF', '#49372B', '#172B46', '#493653', '#E8A1B5']);
+  assert.equal(resolveTheme('dark'), 'emerald');
+  assert.equal(resolveTheme('light'), 'ivory');
+  assert.equal(resolveTheme('rose-pink'), 'rose-pink');
+  assert.equal(resolveTheme('not-a-theme'), 'emerald');
+
+  assert.equal(ISLAMIC_MONTHS.length, 12);
+  assert.equal(hijriMonthSchema.safeParse(1).success, true);
+  assert.equal(hijriMonthSchema.safeParse(12).success, true);
+  assert.equal(hijriMonthSchema.safeParse(13).success, false);
+  assert.deepEqual(ISLAMIC_MONTHS.map((_, index) => hijriMonthSchema.safeParse(index + 1).success), Array(12).fill(true));
+
+  const incompleteDraft = {
+    month_number: 7,
+    month_name: 'Rajab',
+    introduction: '',
+    significance: '',
+    focus: '',
+    recommended_practices: '',
+    quran_verses: [{ text: '', reference: '', source_url: '' }],
+    hadiths: [{ text: '', source: '', reference: '', grading: '', grading_authority: '', source_url: '' }],
+    reminders: '',
+    preparation_guidance: '',
+  };
+  assert.equal(islamicMonthContentSchema.safeParse(incompleteDraft).success, true);
+  assert.equal(publishIslamicMonthContentSchema.safeParse(incompleteDraft).success, false);
+  assert.equal(publishIslamicMonthContentSchema.safeParse({
+    ...incompleteDraft,
+    introduction: 'Reviewed introduction.',
+    significance: 'Reviewed significance.',
+    quran_verses: [{ text: 'Verse text', reference: 'Surah 1:1', source_url: '' }],
+    hadiths: [{
+      text: 'Reviewed narration.',
+      source: 'Verified collection',
+      reference: 'Book 1, narration 1',
+      grading: 'sahih',
+      grading_authority: 'Named grading source',
+      source_url: '',
+    }],
+  }).success, true);
+  assert.equal(islamicMonthContentSchema.safeParse({
+    ...incompleteDraft,
+    quran_verses: [{ text: 'Verse text', reference: 'Surah 1:1', source_url: 'http://example.test' }],
+  }).success, false);
+  assert.equal(isPublishedIslamicMonthContent({ publication_status: 'draft' }), false);
+  assert.equal(isPublishedIslamicMonthContent({ publication_status: 'published' }), true);
+  assert.equal(canEditIslamicMonths('content_admin'), true);
+  assert.equal(canPublishIslamicMonths('content_admin'), true);
+  assert.equal(canEditIslamicMonths('reviewer'), false);
+  assert.equal(canPublishIslamicMonths('reviewer'), false);
 });
 
 test('prayer and habit times can display in 12-hour format and sort by local time', () => {

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { isValidTimezone, isValidYMD } from './dates.ts';
 import { ageFromDateOfBirth, validDateOfBirth } from './age.ts';
+import { ISLAMIC_MONTHS } from './islamic-months.ts';
+import { THEME_IDS } from './themes.ts';
 
 const ymd = z.string().refine(isValidYMD, 'Invalid date');
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
+export const themeSchema = z.enum(THEME_IDS);
 
 export const habitSchema = z.object({
   id: z.string().uuid().optional(),
@@ -52,7 +55,7 @@ export const preferencesSchema = z.object({
   week_start: z.union([z.literal(0), z.literal(1), z.literal(6)]),
   date_format: z.enum(['DMY', 'MDY', 'YMD']),
   time_format: z.enum(['24h', '12h']),
-  theme: z.enum(['dark', 'light']),
+  theme: themeSchema,
 });
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 
@@ -137,6 +140,63 @@ export const sunnahCategorySchema = z.object({
   name:z.string().trim().min(1).max(100),
   description:z.string().trim().max(500).default(''),
 });
+
+const monthSourceUrlSchema = z.union([
+  z.literal(''),
+  z.string().max(500).url().refine((value) => value.startsWith('https://'), 'Source must use HTTPS'),
+]).default('');
+
+const monthVerseDraftSchema = z.object({
+  text: z.string().trim().max(5000).default(''),
+  reference: z.string().trim().max(200).default(''),
+  source_url: monthSourceUrlSchema,
+});
+
+const monthVerseSchema = z.object({
+  text: z.string().trim().min(1).max(5000),
+  reference: z.string().trim().min(1).max(200),
+  source_url: monthSourceUrlSchema,
+});
+
+const monthHadithDraftSchema = z.object({
+  text: z.string().trim().max(5000).default(''),
+  source: z.string().trim().max(200).default(''),
+  reference: z.string().trim().max(200).default(''),
+  grading: z.enum(['', 'sahih', 'hasan']).default(''),
+  grading_authority: z.string().trim().max(200).default(''),
+  source_url: monthSourceUrlSchema,
+});
+
+const monthHadithSchema = z.object({
+  text: z.string().trim().min(1).max(5000),
+  source: z.string().trim().min(1).max(200),
+  reference: z.string().trim().min(1).max(200),
+  grading: z.enum(['sahih', 'hasan']),
+  grading_authority: z.string().trim().min(1).max(200),
+  source_url: monthSourceUrlSchema,
+});
+
+export const islamicMonthContentSchema = z.object({
+  month_number: z.number().int().min(1).max(12),
+  month_name: z.string().trim().min(1).max(80),
+  introduction: z.string().trim().max(3000).default(''),
+  significance: z.string().trim().max(5000).default(''),
+  focus: z.string().trim().max(5000).default(''),
+  recommended_practices: z.string().trim().max(8000).default(''),
+  quran_verses: z.array(monthVerseDraftSchema).max(20).default([]),
+  hadiths: z.array(monthHadithDraftSchema).max(20).default([]),
+  reminders: z.string().trim().max(5000).default(''),
+  preparation_guidance: z.string().trim().max(5000).default(''),
+});
+
+export const publishIslamicMonthContentSchema = islamicMonthContentSchema.extend({
+  introduction: z.string().trim().min(1, 'Add a short introduction before publishing.').max(3000),
+  significance: z.string().trim().min(1, 'Add the month significance before publishing.').max(5000),
+  quran_verses: z.array(monthVerseSchema).max(20),
+  hadiths: z.array(monthHadithSchema).max(20),
+});
+
+export const hijriMonthSchema = z.number().int().min(1).max(ISLAMIC_MONTHS.length);
 
 export const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address');
 export const passwordSchema = z.string().min(8, 'At least 8 characters').max(72, 'At most 72 characters');

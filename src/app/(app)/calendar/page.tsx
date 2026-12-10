@@ -1,10 +1,14 @@
 'use client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useApp } from '@/components/data';
 import { HabitRow } from '@/components/habit-controls';
+import { IslamicMonthContent as IslamicMonthContentView } from '@/components/islamic-month-content';
+import { RamadanCountdown } from '@/components/ramadan-countdown';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/components/ui';
-import { addDays, addMonths, endOfMonth, longDate, monthLabel, startOfMonth, startOfWeek, WEEKDAY_SHORT, weekdayOrder, type YMD } from '@/lib/dates.ts';
+import { addDays, addMonths, endOfMonth, hijriDateIn, longDate, monthLabel, startOfMonth, startOfWeek, WEEKDAY_SHORT, weekdayOrder, type YMD } from '@/lib/dates.ts';
+import { createClient } from '@/lib/supabase/client';
+import { ISLAMIC_MONTHS, isPublishedIslamicMonthContent, type IslamicMonthContent } from '@/lib/islamic-months';
 import { aggregateDays, habitDayStates, weeklyDone, type CompletionLite, type DayCell } from '@/lib/schedule.ts';
 import type { Habit } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -13,8 +17,76 @@ const GROUPS: { state: DayCell['state'][]; label: string }[] = [
   { state: ['completed'], label: 'Completed' }, { state: ['partial'], label: 'Partially completed' }, { state: ['missed'], label: 'Missed' }, { state: ['pending', 'upcoming'], label: 'Scheduled' },
 ];
 
+function CurrentIslamicMonth({
+  monthNumber,
+  hijriYear,
+  timeZone,
+}: {
+  monthNumber: number | null;
+  hijriYear: number | null;
+  timeZone: string;
+}) {
+  const [content, setContent] = useState<IslamicMonthContent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (monthNumber === null) {
+      setContent(null);
+      setLoading(false);
+      setError(false);
+      return () => { active = false; };
+    }
+
+    setLoading(true);
+    setError(false);
+    void (async () => {
+      const { data, error: queryError } = await createClient().from('islamic_month_content')
+        .select('month_number,month_name,introduction,significance,focus,recommended_practices,quran_verses,hadiths,reminders,preparation_guidance,publication_status,published_at,created_at,updated_at')
+        .eq('month_number', monthNumber)
+        .eq('publication_status', 'published')
+        .maybeSingle();
+        if (!active) return;
+        if (queryError) {
+          console.error('[islamic-month-content]', queryError);
+          setContent(null);
+          setError(true);
+        } else {
+          setContent(data as IslamicMonthContent | null);
+        }
+    })().finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [monthNumber, hijriYear, timeZone]);
+
+  const defaultName = monthNumber ? ISLAMIC_MONTHS[monthNumber - 1] : null;
+  return (
+    <section aria-labelledby="islamic-month-heading" className="space-y-3">
+      <header>
+        <p className="eyebrow">The Islamic Month</p>
+        <h2 id="islamic-month-heading" className="serif mt-1 text-3xl">
+          {content && isPublishedIslamicMonthContent(content) ? content.month_name : defaultName ?? 'Current Hijri month'}
+          {hijriYear && <span className="ml-2 text-base text-muted">{hijriYear} AH</span>}
+        </h2>
+      </header>
+      {loading ? <Skeleton className="h-28" /> : error ? (
+        <p role="status" className="card p-5 text-sm text-muted">Monthly content could not be loaded. Please try again later.</p>
+      ) : monthNumber === null ? (
+        <p className="card p-5 text-sm text-muted">The current Hijri month is unavailable in this browser.</p>
+      ) : content && isPublishedIslamicMonthContent(content) ? (
+        <IslamicMonthContentView content={content} />
+      ) : (
+        <p className="card p-5 text-sm text-muted">
+          No monthly content has been published for {defaultName}. Check back later.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function CalendarPage() {
-  const { habits, versionsBy, compsBy, profile, today, loading, error, reload, latest } = useApp();
+  const { habits, versionsBy, compsBy, profile, today, now, prayerTimezone, loading, error, reload, latest } = useApp();
+  const hijri = useMemo(() => hijriDateIn(prayerTimezone, now), [prayerTimezone, now]);
   const [selected, setSelected] = useState<YMD>(today);
   const [month, setMonth] = useState<YMD>(startOfMonth(today));
   const ws = profile.week_start;
@@ -48,9 +120,9 @@ export default function CalendarPage() {
   };
   const editable = selected <= today;
 
-  if (error) return <ErrorState message={error} onRetry={() => reload('all')} />;
   return (
     <div className="animate-rise space-y-6">
+      <RamadanCountdown timeZone={prayerTimezone} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="eyebrow">Consistency</p><h1 className="serif mt-1.5 text-4xl sm:text-5xl">Calendar</h1></div>
         <div className="flex items-center gap-1">
@@ -61,8 +133,9 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {loading ? <Skeleton className="h-[480px]" /> : (
+      {error ? <ErrorState message={error} onRetry={() => reload('all')} /> : loading ? <Skeleton className="h-[480px]" /> : (
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 space-y-6">
           <section aria-label="Month" className="card min-w-0 p-3 sm:p-5">
             <div role="grid" aria-label={monthLabel(month)}>
               <div role="row" className="mb-2 grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(7,minmax(0,1fr))_64px]">
@@ -103,6 +176,8 @@ export default function CalendarPage() {
               {weeks.map((w) => { const wk = w.map((d) => agg.get(d)).filter(Boolean) as NonNullable<ReturnType<typeof agg.get>>[]; const c = wk.reduce((s, x) => s + x.completed, 0), r = wk.reduce((s, x) => s + x.completed + x.partial + x.missed, 0); return <li key={w[0]} className="flex justify-between"><span>{w[0].slice(5).replace('-', '/')}</span><span className="tabular-nums">{r ? `${c}/${r}` : '–'}</span></li>; })}
             </ul>
           </section>
+          <CurrentIslamicMonth monthNumber={hijri?.month ?? null} hijriYear={hijri?.year ?? null} timeZone={prayerTimezone} />
+          </div>
 
           <section aria-label="Selected date" className="card min-w-0 p-5 lg:sticky lg:top-24">
             <div className="flex items-start justify-between gap-3">

@@ -1,6 +1,7 @@
 import type { DateFormat, YMD } from './dates.ts';
 import type { HabitType, Recurrence, ScheduleVersion } from './schedule.ts';
-export interface Profile { id: string; display_name: string; email: string | null; avatar_url: string | null; timezone: string; week_start: 0 | 1 | 6; date_format: DateFormat; time_format: '24h' | '12h'; theme: 'dark' | 'light'; role: 'user' | 'admin'; onboarded: boolean; account_created_at?: string }
+import type { ThemePreference } from './themes';
+export interface Profile { id: string; display_name: string; email: string | null; avatar_url: string | null; timezone: string; week_start: 0 | 1 | 6; date_format: DateFormat; time_format: '24h' | '12h'; theme: ThemePreference; role: 'user' | 'admin'; onboarded: boolean; account_created_at?: string }
 export interface Category { id: string; name: string; icon: string | null }
 export interface Habit { id: string; category_id: string | null; name: string; description: string; icon: string | null; prayer_key: 'Fajr'|'Dhuhr'|'Asr'|'Maghrib'|'Isha'|null; habit_type: HabitType; target_value: number | null; unit: string | null; increment: number; threshold: number; status: 'active' | 'paused' | 'archived'; created_at: string }
 export type Schedule = ScheduleVersion;

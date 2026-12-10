@@ -7,9 +7,11 @@ import { Wordmark } from './brand';
 import { Button, Field, Input, Segmented, Select, Textarea } from './ui';
 import { todayIn } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
+import { ThemePicker } from './theme-picker';
+import { resolveTheme, type ThemeId } from '@/lib/themes';
 
 const STEPS = ['Display name', 'Timezone', 'Prayer location', 'Week starts', 'First habit', 'Appearance', 'Community profile'];
-export function Onboarding({ initialName, initialUsername, initialBio, initialStep = 0 }: { initialName: string; initialUsername: string; initialBio: string; initialStep?: number }) {
+export function Onboarding({ initialName, initialUsername, initialBio, initialTheme, initialStep = 0 }: { initialName: string; initialUsername: string; initialBio: string; initialTheme?: string | null; initialStep?: number }) {
   const router = useRouter();
   const detected = useMemo(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }, []);
   const zones = useMemo(() => { try { const z = (Intl as any).supportedValuesOf('timeZone') as string[]; return z.includes(detected) ? z : [detected, ...z]; } catch { return [detected]; } }, [detected]);
@@ -20,7 +22,7 @@ export function Onboarding({ initialName, initialUsername, initialBio, initialSt
   const [tz, setTz] = useState(detected);
   const [hasPrayerLocation, setHasPrayerLocation] = useState(false);
   const [weekStart, setWeekStart] = useState<0 | 1 | 6>(1);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<ThemeId>(() => resolveTheme(initialTheme));
   const [hName, setHName] = useState('');
   const [hType, setHType] = useState<'checkbox' | 'numeric' | 'duration'>('checkbox');
   const [hTarget, setHTarget] = useState('');
@@ -43,7 +45,7 @@ export function Onboarding({ initialName, initialUsername, initialBio, initialSt
     if (!r.ok) { setError(r.error); setBusy(false); return; }
     router.replace('/home'); router.refresh();
   };
-  const pick = (t: 'dark' | 'light') => { setTheme(t); document.documentElement.dataset.theme = t; try { localStorage.setItem('momin-theme', t); } catch { /* ignore */ } };
+  const pick = (t: ThemeId) => { setTheme(t); document.documentElement.dataset.theme = t; try { localStorage.setItem('momin-theme', t); } catch { /* ignore */ } };
   const next = () => {
     setError(null);
     if (step === 2 && !hasPrayerLocation) { setError('Choose a location to continue.'); return; }
@@ -80,7 +82,7 @@ export function Onboarding({ initialName, initialUsername, initialBio, initialSt
                 )}
               </>
             )}
-            {step === 5 && <Segmented label="Appearance" value={theme} onChange={pick} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />}
+            {step === 5 && <div className="space-y-3"><p className="text-sm text-muted">Choose an optional colour theme. Emerald is the default.</p><ThemePicker value={theme} onChange={pick} /></div>}
             {step === 6 && (
               <>
                 <p className="text-sm text-muted">Choose how people will find you in Community.</p>

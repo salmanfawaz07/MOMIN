@@ -71,6 +71,59 @@ export function hijriDateIn(tz: string, now: Date = new Date()): HijriDate | nul
     return null;
   }
 }
+
+export type RamadanBoundary = { at: Date; phase: 'upcoming' | 'ongoing' };
+
+function localMidnightIn(date: YMD, tz: string): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  const desiredWallTime = Date.UTC(year, month - 1, day);
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  let timestamp = desiredWallTime;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const values: Record<string, string> = {};
+    for (const part of formatter.formatToParts(new Date(timestamp))) values[part.type] = part.value;
+    const actualWallTime = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+      Number(values.second),
+    );
+    const correction = desiredWallTime - actualWallTime;
+    if (correction === 0) break;
+    timestamp += correction;
+  }
+  return new Date(timestamp);
+}
+
+export function nextRamadanBoundary(now: Date, tz: string): RamadanBoundary | null {
+  const currentHijri = hijriDateIn(tz, now);
+  if (!currentHijri) return null;
+  const phase = currentHijri.month === 9 ? 'ongoing' : 'upcoming';
+  const targetMonth = phase === 'ongoing' ? 10 : 9;
+  const firstDate = todayIn(tz, now);
+  const searchDays = phase === 'ongoing' ? 40 : 370;
+
+  for (let offset = 0; offset <= searchDays; offset += 1) {
+    const localDate = addDays(firstDate, offset);
+    const at = localMidnightIn(localDate, tz);
+    if (at.getTime() <= now.getTime()) continue;
+    const hijri = hijriDateIn(tz, new Date(at.getTime() + 60_000));
+    if (hijri?.month === targetMonth && hijri.day === 1) return { at, phase };
+  }
+  return null;
+}
+
 /** Minutes since local midnight in the given timezone. */
 export function minutesNowIn(tz: string, now: Date = new Date()): number {
   const o = parts(tz, now);

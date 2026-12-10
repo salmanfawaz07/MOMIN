@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { addCommunityComment, deleteCommunityComment, deleteCommunityPost, editCommunityPost, reportCommunityItem, reviewAchievementPost, toggleCommunityLike, setCommunityBlock } from '@/app/actions';
+import { Heart, MessageCircle, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
+import { addCommunityComment, deleteCommunityComment, deleteCommunityPost, editCommunityComment, editCommunityPost, reportCommunityItem, reviewAchievementPost, toggleCommunityLike, setCommunityBlock } from '@/app/actions';
 import { createClient } from '@/lib/supabase/client';
 import type { CommunityComment, CommunityPost, CommunityProfile } from '@/lib/types';
 import { Button, ConfirmDialog, Dialog, Input, Textarea, useToast } from './ui';
@@ -57,6 +58,10 @@ export function CommunityPostCard({item,meId,onRefresh}:{item:FeedItem;meId:stri
   const [commentBusy,setCommentBusy]=useState(false);
   const [editing,setEditing]=useState(false);
   const [editBody,setEditBody]=useState(post.body);
+  const [expanded,setExpanded]=useState(false);
+  const [editingCommentId,setEditingCommentId]=useState<string|null>(null);
+  const [editCommentBody,setEditCommentBody]=useState('');
+  const [commentEditBusy,setCommentEditBusy]=useState(false);
   const [deleteOpen,setDeleteOpen]=useState(false);
   const [blockOpen,setBlockOpen]=useState(false);
   const [reportOpen,setReportOpen]=useState(false);
@@ -83,6 +88,12 @@ export function CommunityPostCard({item,meId,onRefresh}:{item:FeedItem;meId:stri
     setCommentBusy(true);const result=await addCommunityComment(post.id,comment);setCommentBusy(false);
     if(!result.ok){toast('error',result.error);return;}
     setComment('');await loadComments();onRefresh();
+  };
+  const saveComment=async(e:FormEvent,commentId:string)=>{
+    e.preventDefault();if(!editCommentBody.trim())return;
+    setCommentEditBusy(true);const result=await editCommunityComment(commentId,editCommentBody);setCommentEditBusy(false);
+    if(!result.ok){toast('error',result.error);return;}
+    setEditingCommentId(null);setEditCommentBody('');await loadComments();onRefresh();toast('ok','Comment updated');
   };
   const toggleLike=async()=>{
     const next=!liked;setLiked(next);setLikeCount(count=>Math.max(0,count+(next?1:-1)));
@@ -134,7 +145,7 @@ export function CommunityPostCard({item,meId,onRefresh}:{item:FeedItem;meId:stri
         <time className="text-xs text-muted" dateTime={post.created_at}>{posted}</time>
       </div>
       <details className="relative">
-        <summary aria-label="Post options" className="cursor-pointer list-none rounded-md px-2 py-1 text-xl leading-none text-muted hover:bg-line/5">···</summary>
+        <summary aria-label="Post options" className="cursor-pointer list-none rounded-md p-2 text-muted hover:bg-line/5"><MoreHorizontal className="h-5 w-5"/></summary>
         <div className="absolute right-0 z-10 mt-1 min-w-40 rounded-md border border-line/15 bg-surface p-1 shadow-soft">
           {post.author_id===meId?<><button className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-line/5" onClick={()=>{setEditing(true);setEditBody(post.body);}}>Edit post</button><button className="block w-full rounded px-3 py-2 text-left text-sm text-danger hover:bg-danger/5" onClick={()=>setDeleteOpen(true)}>Delete post</button></>:<>
             {author&&<button className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-line/5" onClick={()=>setBlockOpen(true)}>Block {author.display_name}</button>}
@@ -146,28 +157,31 @@ export function CommunityPostCard({item,meId,onRefresh}:{item:FeedItem;meId:stri
     {post.post_type==='achievement'&&achievement&&<div className="mt-4 rounded-lg border border-accent-strong/20 bg-accent-strong/5 p-4">
       <p className="eyebrow">MOMIN achievement</p><h3 className="serif mt-1 text-xl">{achievement.title}</h3><p className="mt-1 text-sm text-muted">{achievement.description}</p>
     </div>}
-    {editing?<div className="mt-4 space-y-2"><Textarea maxLength={3000} value={editBody} onChange={e=>setEditBody(e.target.value)}/><div className="flex justify-end gap-2"><Button size="sm" onClick={()=>setEditing(false)}>Cancel</Button><Button size="sm" variant="primary" loading={busy} onClick={saveEdit}>Save changes</Button></div></div>:post.body&&<p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6">{post.body}</p>}
+    {editing?<div className="mt-4 space-y-2"><Textarea maxLength={3000} value={editBody} onChange={e=>setEditBody(e.target.value)}/><div className="flex justify-end gap-2"><Button size="sm" onClick={()=>setEditing(false)}>Cancel</Button><Button size="sm" variant="primary" loading={busy} onClick={saveEdit}>Save changes</Button></div></div>:post.body&&<><p className={`mt-4 whitespace-pre-wrap break-words text-sm leading-7 ${post.body.length>420&&!expanded?'line-clamp-6':''}`}>{post.body}</p>{post.body.length>420&&<button type="button" className="mt-1 text-xs font-medium text-accent-strong hover:underline" onClick={()=>setExpanded(value=>!value)}>{expanded?'Show less':'Read more'}</button>}</>}
     {item.imageUrl&&<a href={item.imageUrl} target="_blank" rel="noreferrer" className="mt-4 block">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={item.imageUrl} alt="Shared community post" className="max-h-[520px] w-full rounded-md border border-line/10 object-contain" />
     </a>}
     {post.status==='published'&&<div className="mt-4 flex items-center justify-between border-t border-line/10 pt-2">
       <span className="text-xs text-muted">{likeCount} {likeCount===1?'like':'likes'} · {item.commentsCount} {item.commentsCount===1?'comment':'comments'}</span>
-      <button onClick={share} className="rounded px-2 py-1 text-xs text-muted hover:text-fg">Share</button>
+      <button onClick={share} className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:text-fg"><Share2 className="h-3.5 w-3.5"/>Share</button>
     </div>}
     {post.status==='published'&&<div className="mt-1 grid grid-cols-2 border-t border-line/10 pt-2">
-      <button onClick={toggleLike} className={`rounded-md py-2 text-sm ${liked?'text-accent-strong':'text-muted hover:bg-line/5'}`}>{liked?'Liked':'Like'}</button>
-      <button onClick={toggleComments} className="rounded-md py-2 text-sm text-muted hover:bg-line/5">Comment</button>
+      <button onClick={toggleLike} className={`inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm ${liked?'text-accent-strong':'text-muted hover:bg-line/5'}`}><Heart className={`h-4 w-4 ${liked?'fill-current':''}`}/>{liked?'Liked':'Like'}</button>
+      <button onClick={toggleComments} className="inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm text-muted hover:bg-line/5"><MessageCircle className="h-4 w-4"/>Comment</button>
     </div>}
     {commentsOpen&&<section className="mt-3 space-y-3 border-t border-line/10 pt-3" aria-label="Post comments">
       {comments===null?<p className="text-sm text-muted">Loading comments…</p>:comments.length===0?<p className="text-sm text-muted">No comments yet.</p>:comments.map(row=><div key={row.id} className="flex items-start gap-2">
         {row.person&&<CommunityAvatar person={row.person} size={30}/>}
         <div className="min-w-0 flex-1 rounded-md bg-line/5 px-3 py-2">
           {row.person?<Link href={`/community/u/${row.person.username}`} className="text-xs font-semibold hover:text-accent-strong">{row.person.display_name}</Link>:<p className="text-xs font-medium">MOMIN member</p>}
-          <p className="whitespace-pre-wrap break-words text-sm">{row.body}</p>
-          <time className="text-[10px] text-muted">{new Intl.DateTimeFormat(undefined,{dateStyle:'short',timeStyle:'short'}).format(new Date(row.created_at))}</time>
+          {editingCommentId===row.id?<form className="mt-2 space-y-2" onSubmit={event=>saveComment(event,row.id)}><Textarea aria-label="Edit comment" maxLength={2000} value={editCommentBody} onChange={event=>setEditCommentBody(event.target.value)} className="min-h-16"/><div className="flex justify-end gap-2"><Button size="sm" onClick={()=>{setEditingCommentId(null);setEditCommentBody('');}}>Cancel</Button><Button type="submit" size="sm" variant="primary" loading={commentEditBusy} disabled={!editCommentBody.trim()}>Save</Button></div></form>:<p className="whitespace-pre-wrap break-words text-sm leading-6">{row.body}</p>}
+          <time className="text-[10px] text-muted" dateTime={row.created_at}>{new Intl.DateTimeFormat(undefined,{dateStyle:'short',timeStyle:'short'}).format(new Date(row.created_at))}</time>
         </div>
-        {(row.author_id===meId||post.author_id===meId)&&<button aria-label="Delete comment" className="px-1 text-xs text-muted hover:text-danger" onClick={async()=>{const result=await deleteCommunityComment(row.id);if(!result.ok){toast('error',result.error);return;}await loadComments();onRefresh();}}>Delete</button>}
+        {row.author_id===meId&&<div className="flex shrink-0 gap-1">
+          {editingCommentId!==row.id&&<button type="button" aria-label="Edit comment" className="rounded-md p-1.5 text-muted hover:bg-line/5 hover:text-fg" onClick={()=>{setEditingCommentId(row.id);setEditCommentBody(row.body);}}><Pencil className="h-3.5 w-3.5"/></button>}
+          <button type="button" aria-label="Delete comment" className="rounded-md p-1.5 text-muted hover:bg-danger/10 hover:text-danger" onClick={async()=>{const result=await deleteCommunityComment(row.id);if(!result.ok){toast('error',result.error);return;}await loadComments();onRefresh();}}><Trash2 className="h-3.5 w-3.5"/></button>
+        </div>}
       </div>)}
       <form className="flex gap-2" onSubmit={sendComment}><Input aria-label="Write a comment" placeholder="Write a comment…" maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)}/><Button type="submit" size="sm" loading={commentBusy} disabled={!comment.trim()}>Send</Button></form>
     </section>}

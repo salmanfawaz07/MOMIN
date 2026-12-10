@@ -8,6 +8,7 @@ type AdminRole = 'super_admin' | 'content_admin' | 'community_moderator' | 'supp
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
+  if (authError?.name === 'AuthSessionMissingError') redirect('/login?next=%2Fadmin');
   if (authError) throw new Error(`Could not validate admin session: ${authError.message}`);
   if (!user) redirect('/login?next=%2Fadmin');
 

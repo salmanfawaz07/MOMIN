@@ -17,6 +17,7 @@
 | Dependency audit | NOT TESTED | Run `npm audit`; update only safe compatible dependencies. |
 | Secret scan | PARTIAL/NOT TESTED | No real secret found in tracked source search; scan full Git history with gitleaks/trufflehog. |
 | `.env.example` | PASS | Placeholder-only server/browser variables documented. |
+| SendPulse credentials and sender verification | NOT TESTED | Configure API client credentials and a verified sender in SendPulse, set server-only Vercel variables, then verify delivery with an approved real test email before launch. |
 | Distributed rate limits | NOT TESTED | Configure Upstash REST variables; verify across multiple instances. |
 | RLS cross-account tests | NOT TESTED | Requires isolated Supabase staging accounts. |
 | Storage cross-account tests | NOT TESTED | Verify avatar/community/deen-media buckets and signed URLs. |

@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     const { error: auditFailure } = await admin.from('parental_consent_audit').insert({ request_id: row.id, event: 'email_delivery_failed' });
     if (auditFailure) console.error('[parent-consent-audit-email-failure]', auditFailure);
     return NextResponse.json({
-      error: 'The email provider rejected or could not deliver the message. Check the server logs, Resend API key and verified sender address. No account was created; retry after fixing the email setup.',
+      error: 'The email provider rejected or could not deliver the message. Check the server logs, SendPulse API credentials and verified sender address. No account was created; retry after fixing the email setup.',
     }, { status: 503 });
   }
 

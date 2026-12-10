@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Activity, BookOpen, ClipboardCheck, FileText, FolderOpen, Gauge,
+  Activity, BookOpen, CalendarDays, ClipboardCheck, FileText, FolderOpen, Gauge,
   Image, LogOut, MoonStar, Settings, Sparkles, Users,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -20,6 +20,7 @@ const NAV = [
   { href: '/admin/dua', label: 'Manage Dua', Icon: BookOpen },
   { href: '/admin/reviews', label: 'Content Reviews', Icon: ClipboardCheck },
   { href: '/admin/categories', label: 'Categories', Icon: FolderOpen },
+  { href: '/admin/islamic-months', label: 'Islamic Months', Icon: CalendarDays, contentStaff: true },
   { href: '/admin/media', label: 'Media Library', Icon: Image },
   { href: '/admin/administrators', label: 'Administrators', Icon: Users, superAdmin: true },
   { href: '/admin/activity', label: 'Activity Logs', Icon: Activity, superAdmin: true },
@@ -39,7 +40,10 @@ export function AdminShell({
   const router = useRouter();
   const toast = useToast();
   const [signingOut, setSigningOut] = useState(false);
-  const links = NAV.filter((item) => !item.superAdmin || role === 'super_admin');
+  const links = NAV.filter((item) =>
+    (!item.superAdmin || role === 'super_admin')
+    && (!item.contentStaff || ['super_admin', 'content_admin', 'reviewer'].includes(role)),
+  );
 
   const signOut = async () => {
     setSigningOut(true);

@@ -13,5 +13,5 @@ export default async function Page({ searchParams }: { searchParams: { repair?: 
   const { data: community, error: communityError } = await sb.from('community_profiles').select('username,bio').eq('user_id', user.id).maybeSingle();
   if (communityError) throw new Error(`Could not load community profile: ${communityError.message}`);
   if (p?.onboarded && !searchParams.repair && prayer?.latitude != null && prayer?.longitude != null) redirect('/home');
-  return <Onboarding initialName={p?.display_name ?? ''} initialUsername={community?.username ?? ''} initialBio={community?.bio ?? ''} initialStep={searchParams.repair ? 2 : 0} />;
+  return <Onboarding initialName={p?.display_name ?? ''} initialUsername={community?.username ?? ''} initialBio={community?.bio ?? ''} initialTheme={p?.theme} initialStep={searchParams.repair ? 2 : 0} />;
 }

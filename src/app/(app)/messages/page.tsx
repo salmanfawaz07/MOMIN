@@ -1,5 +1,7 @@
-import { CommunityMessages } from '@/components/community-messages';
+import { redirect } from 'next/navigation';
 
-export default function MessagesPage({searchParams}:{searchParams:{conversation?:string}}) {
-  return <CommunityMessages initialConversationId={searchParams.conversation}/>;
+export default async function MessagesPage({searchParams}:{searchParams:Promise<{conversation?:string}>}) {
+  const params=await searchParams;
+  const query=params.conversation?`&conversation=${encodeURIComponent(params.conversation)}`:'';
+  redirect(`/community?tab=messages${query}`);
 }

@@ -19,13 +19,13 @@ export const metadata: Metadata = {
     type: 'website',
   },
 };
-export const viewport: Viewport = { themeColor: '#0B090A', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#073B2D', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
-const themeScript = `try{var t=localStorage.getItem('momin-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem('momin-theme');var a=['emerald','burgundy','ivory','earth','midnight','amethyst','rose-pink'];document.documentElement.dataset.theme=t==='dark'?'emerald':t==='light'?'ivory':a.indexOf(t)>=0?t:'emerald'}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en" data-theme="emerald" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body><PwaRegister /><NativeMobileRuntime /><ToastProvider>{children}</ToastProvider></body>
     </html>

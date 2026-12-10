@@ -33,7 +33,7 @@ create table public.profiles (
   week_start smallint not null default 1 check (week_start in (0, 1, 6)),
   date_format text not null default 'DMY' check (date_format in ('DMY', 'MDY', 'YMD')),
   time_format text not null default '24h' check (time_format in ('24h', '12h')),
-  theme text not null default 'dark' check (theme in ('dark', 'light')),
+  theme text not null default 'dark' check (theme in ('dark', 'light', 'emerald', 'burgundy', 'ivory', 'earth', 'midnight', 'amethyst', 'rose-pink')),
   role text not null default 'user' check (role in ('user', 'admin')),
   onboarded boolean not null default false,
   terms_accepted_at timestamptz,

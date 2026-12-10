@@ -15,6 +15,8 @@ import type { Profile } from '@/lib/types';
 import { prayerTimeFor, type PrayerName } from '@/lib/prayer-times';
 import { formatTime } from '@/lib/dates.ts';
 import { cn } from '@/lib/utils';
+import { ThemePicker } from '@/components/theme-picker';
+import { resolveTheme } from '@/lib/themes';
 import { PrayerLocationEditor } from '@/components/prayer-location-editor';
 
 const SECTIONS: [string, string][] = [['personal', 'Personal details'], ['appearance', 'Appearance'], ['achievements', 'Achievements'], ['notifications', 'Notifications'], ['prayer', 'Prayer and location'], ['datetime', 'Date and time'], ['privacy', 'Privacy and security'], ['account', 'Account management']];
@@ -32,9 +34,10 @@ function usePrefs() {
   const toast = useToast();
   return async (patch: Partial<Profile>, ok = 'Saved') => {
     const next = { ...profile, ...patch };
-    const r = await updatePreferences({ display_name: next.display_name, timezone: next.timezone, week_start: next.week_start, date_format: next.date_format, time_format: next.time_format, theme: next.theme });
+    const theme = resolveTheme(next.theme);
+    const r = await updatePreferences({ display_name: next.display_name, timezone: next.timezone, week_start: next.week_start, date_format: next.date_format, time_format: next.time_format, theme });
     if (!r.ok) { toast('error', r.error); return false; }
-    setProfile(next); toast('ok', ok); return true;
+    setProfile({ ...next, theme }); toast('ok', ok); return true;
   };
 }
 
@@ -153,7 +156,7 @@ function Personal() {
 function Appearance() {
   const { profile } = useApp();
   const save = usePrefs();
-  return <Panel><p className="text-sm text-muted">Theme</p><Segmented label="Theme" value={profile.theme} onChange={(theme) => save({ theme })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></Panel>;
+  return <Panel><div><h2 className="font-sans text-base font-semibold">Color theme</h2><p className="mt-1 text-sm text-muted">Your choice is saved to your profile and restored when you sign in on another device.</p></div><ThemePicker value={resolveTheme(profile.theme)} onChange={(theme) => { void save({ theme }); }} /></Panel>;
 }
 
 function Achievements() {

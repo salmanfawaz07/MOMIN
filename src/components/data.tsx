@@ -8,6 +8,7 @@ import type { CompletionInput } from '@/lib/schemas.ts';
 import type { Category, Completion, Habit, NotifPrefs, Profile } from '@/lib/types';
 import type { PrayerPreferences } from '@/lib/types';
 import { fetchPrayerTimes, type PrayerTimes } from '@/lib/prayer-times';
+import { resolveTheme } from '@/lib/themes';
 import { useToast } from './ui';
 
 interface AppData {
@@ -162,7 +163,11 @@ export function AppDataProvider({ initialProfile, children }: { initialProfile: 
     window.addEventListener('momin:app-resume', refresh);
     return () => window.removeEventListener('momin:app-resume', refresh);
   }, [reload]);
-  useEffect(() => { document.documentElement.dataset.theme = profile.theme; try { localStorage.setItem('momin-theme', profile.theme); } catch { /* ignore */ } }, [profile.theme]);
+  useEffect(() => {
+    const theme = resolveTheme(profile.theme);
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('momin-theme', theme); } catch { /* ignore */ }
+  }, [profile.theme]);
 
   const today = useMemo(() => todayIn(profile.timezone, now), [profile.timezone, now]);
   const versionsBy = useMemo(() => { const m = new Map<string, ScheduleVersion[]>(); for (const s of schedules) m.set(s.habit_id, [...(m.get(s.habit_id) ?? []), s]); m.forEach((v, k) => m.set(k, sortVersions(v))); return m; }, [schedules]);

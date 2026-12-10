@@ -2,55 +2,194 @@
 @tailwind components;
 @tailwind utilities;
 
-:root, [data-theme='dark'] {
-  --bg: 11 9 10;
-  --surface: 36 22 20;
-  --elevated: 8 59 43;
-  --fg: 245 238 232;
-  --muted: 232 213 189;
-  --accent: 185 154 98;
-  --accent-ink: 11 9 10;
-  --accent-strong: 232 213 189;
-  --emerald: 6 45 32;
-  --emerald-dark: 8 59 43;
-  --sage: 8 59 43;
-  --ivory: 245 238 232;
-  --forest: 6 45 32;
-  --sky: 6 45 32;
-  --sky-strong: 185 154 98;
-  --violet: 72 23 34;
-  --violet-strong: 185 154 98;
-  --amber: 185 154 98;
-  --amber-strong: 232 213 189;
-  --line: 232 213 189;
-  --danger: 248 113 113;
-  --ok: 185 154 98;
+:root, [data-theme='emerald'] {
+  --bg: 3 27 21;
+  --surface: 5 42 32;
+  --elevated: 7 59 45;
+  --fg: 245 242 230;
+  --muted: 197 211 201;
+  --accent: 212 184 121;
+  --accent-ink: 30 27 18;
+  --accent-strong: 235 214 159;
+  --emerald: 7 59 45;
+  --emerald-dark: 3 27 21;
+  --sage: 40 95 73;
+  --ivory: 245 242 230;
+  --forest: 5 42 32;
+  --sky: 140 187 177;
+  --sky-strong: 190 227 216;
+  --violet: 91 72 111;
+  --violet-strong: 193 174 222;
+  --amber: 212 184 121;
+  --amber-strong: 235 214 159;
+  --line: 197 211 201;
+  --danger: 255 125 125;
+  --ok: 117 206 151;
+  --chart-completed: 16 185 129;
+  --chart-trend: 11 59 46;
   color-scheme: dark;
 }
-[data-theme='light'] {
-  --bg: 245 238 232;
-  --surface: 232 213 189;
-  --elevated: 245 238 232;
-  --fg: 11 9 10;
-  --muted: 72 23 34;
-  --accent: 185 154 98;
-  --accent-ink: 11 9 10;
-  --accent-strong: 232 213 189;
-  --emerald: 6 45 32;
-  --emerald-dark: 8 59 43;
-  --sage: 232 213 189;
-  --ivory: 245 238 232;
-  --forest: 6 45 32;
-  --sky: 6 45 32;
-  --sky-strong: 185 154 98;
-  --violet: 72 23 34;
-  --violet-strong: 185 154 98;
-  --amber: 185 154 98;
-  --amber-strong: 232 213 189;
-  --line: 185 154 98;
+[data-theme='burgundy'] {
+  --bg: 40 13 23;
+  --surface: 69 24 40;
+  --elevated: 100 30 53;
+  --fg: 247 237 240;
+  --muted: 222 194 203;
+  --accent: 213 170 128;
+  --accent-ink: 43 23 32;
+  --accent-strong: 240 204 155;
+  --emerald: 105 53 72;
+  --emerald-dark: 52 17 31;
+  --sage: 123 67 84;
+  --ivory: 247 237 240;
+  --forest: 69 24 40;
+  --sky: 168 160 193;
+  --sky-strong: 212 203 231;
+  --violet: 101 66 101;
+  --violet-strong: 215 184 218;
+  --amber: 213 170 128;
+  --amber-strong: 240 204 155;
+  --line: 222 194 203;
+  --danger: 255 133 145;
+  --ok: 141 207 158;
+  --chart-completed: 217 93 120;
+  --chart-trend: 71 25 35;
+  color-scheme: dark;
+}
+[data-theme='ivory'] {
+  --bg: 244 238 223;
+  --surface: 255 252 245;
+  --elevated: 236 227 208;
+  --fg: 42 37 31;
+  --muted: 94 82 66;
+  --accent: 104 70 35;
+  --accent-ink: 255 252 245;
+  --accent-strong: 83 52 28;
+  --emerald: 23 73 58;
+  --emerald-dark: 7 59 45;
+  --sage: 206 196 173;
+  --ivory: 244 238 223;
+  --forest: 64 48 34;
+  --sky: 46 95 121;
+  --sky-strong: 36 83 109;
+  --violet: 85 67 97;
+  --violet-strong: 74 42 95;
+  --amber: 160 106 29;
+  --amber-strong: 104 70 35;
+  --line: 106 88 64;
   --danger: 185 28 28;
-  --ok: 185 154 98;
+  --ok: 33 105 63;
+  --chart-completed: 181 148 91;
+  --chart-trend: 223 200 162;
   color-scheme: light;
+}
+[data-theme='earth'] {
+  --bg: 28 21 16;
+  --surface: 52 37 27;
+  --elevated: 73 55 43;
+  --fg: 247 239 225;
+  --muted: 211 194 171;
+  --accent: 207 162 95;
+  --accent-ink: 36 24 15;
+  --accent-strong: 239 206 148;
+  --emerald: 68 92 66;
+  --emerald-dark: 36 48 34;
+  --sage: 115 119 83;
+  --ivory: 247 239 225;
+  --forest: 52 37 27;
+  --sky: 144 168 157;
+  --sky-strong: 190 212 199;
+  --violet: 104 78 102;
+  --violet-strong: 210 179 207;
+  --amber: 207 162 95;
+  --amber-strong: 239 206 148;
+  --line: 211 194 171;
+  --danger: 255 130 116;
+  --ok: 151 199 126;
+  --chart-completed: 239 230 213;
+  --chart-trend: 184 155 114;
+  color-scheme: dark;
+}
+[data-theme='midnight'] {
+  --bg: 9 18 31;
+  --surface: 18 35 58;
+  --elevated: 23 43 70;
+  --fg: 237 243 251;
+  --muted: 187 203 222;
+  --accent: 155 188 230;
+  --accent-ink: 14 29 49;
+  --accent-strong: 194 217 244;
+  --emerald: 64 112 112;
+  --emerald-dark: 22 59 61;
+  --sage: 66 103 124;
+  --ivory: 237 243 251;
+  --forest: 18 35 58;
+  --sky: 119 166 206;
+  --sky-strong: 177 210 239;
+  --violet: 105 94 151;
+  --violet-strong: 193 183 230;
+  --amber: 212 181 121;
+  --amber-strong: 239 214 164;
+  --line: 187 203 222;
+  --danger: 255 130 139;
+  --ok: 124 211 169;
+  --chart-completed: 56 189 248;
+  --chart-trend: 19 43 71;
+  color-scheme: dark;
+}
+[data-theme='amethyst'] {
+  --bg: 26 18 32;
+  --surface: 47 34 57;
+  --elevated: 73 54 83;
+  --fg: 247 241 249;
+  --muted: 210 197 221;
+  --accent: 195 157 211;
+  --accent-ink: 34 21 40;
+  --accent-strong: 224 198 235;
+  --emerald: 74 105 91;
+  --emerald-dark: 33 62 50;
+  --sage: 108 91 120;
+  --ivory: 247 241 249;
+  --forest: 47 34 57;
+  --sky: 139 157 202;
+  --sky-strong: 191 207 237;
+  --violet: 73 54 83;
+  --violet-strong: 224 198 235;
+  --amber: 212 176 129;
+  --amber-strong: 239 211 165;
+  --line: 210 197 221;
+  --danger: 255 133 149;
+  --ok: 138 209 165;
+  --chart-completed: 182 130 245;
+  --chart-trend: 52 35 66;
+  color-scheme: dark;
+}
+[data-theme='rose-pink'] {
+  --bg: 38 22 29;
+  --surface: 59 34 44;
+  --elevated: 79 46 58;
+  --fg: 255 243 247;
+  --muted: 224 195 204;
+  --accent: 232 161 181;
+  --accent-ink: 52 27 37;
+  --accent-strong: 247 198 213;
+  --emerald: 82 112 102;
+  --emerald-dark: 35 58 51;
+  --sage: 128 92 105;
+  --ivory: 255 243 247;
+  --forest: 59 34 44;
+  --sky: 150 178 204;
+  --sky-strong: 191 216 239;
+  --violet: 104 76 112;
+  --violet-strong: 205 177 221;
+  --amber: 222 173 116;
+  --amber-strong: 247 207 155;
+  --line: 224 195 204;
+  --danger: 255 126 145;
+  --ok: 139 211 170;
+  --chart-completed: 244 114 182;
+  --chart-trend: 74 37 53;
+  color-scheme: dark;
 }
 html { background: rgb(var(--bg)); }
 body {
@@ -74,13 +213,6 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
   .reveal-ready.is-visible { opacity: 1; transform: none; }
 }
 .authenticated-shell {
-  --elevated: 24 16 15;
-  --sage: 72 23 34;
-  --emerald: 72 23 34;
-  --emerald-dark: 72 23 34;
-  --forest: 36 22 20;
-  --sky: 185 154 98;
-  --sky-strong: 185 154 98;
   min-height: 100dvh;
   background-color: rgb(var(--bg));
   background-image: radial-gradient(ellipse at 82% 0%, rgb(var(--accent) / .1), transparent 48%), url('/patterns/islamic-mosaic.svg');
@@ -93,36 +225,6 @@ h1, h2, h3, .serif { @apply font-serif; letter-spacing: -0.01em; }
     linear-gradient(rgb(var(--bg) / .5), rgb(var(--bg) / .5)),
     url('/patterns/islamic-mosaic.svg');
   background-size: auto, auto, 180px 180px;
-}
-[data-theme='light'] .authenticated-shell {
-  --elevated: 232 213 189;
-  --sky: 185 154 98;
-  --sky-strong: 185 154 98;
-}
-.admin-theme {
-  --bg: 11 9 10;
-  --surface: 36 22 20;
-  --elevated: 24 16 15;
-  --fg: 245 238 232;
-  --muted: 232 213 189;
-  --accent: 185 154 98;
-  --accent-ink: 11 9 10;
-  --accent-strong: 232 213 189;
-  --sage: 72 23 34;
-  --emerald: 72 23 34;
-  --emerald-dark: 72 23 34;
-  --forest: 36 22 20;
-  --ivory: 245 238 232;
-  --sky: 185 154 98;
-  --sky-strong: 185 154 98;
-  --violet: 72 23 34;
-  --violet-strong: 185 154 98;
-  --amber: 185 154 98;
-  --amber-strong: 232 213 189;
-  --line: 232 213 189;
-  --danger: 248 113 113;
-  --ok: 185 154 98;
-  color-scheme: dark;
 }
 .authenticated-shell .manuscript-content-frame {
   background-color: rgb(var(--elevated));

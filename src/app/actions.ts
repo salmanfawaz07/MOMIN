@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { isValidYMD, todayIn } from '@/lib/dates.ts';
 import { statusFromValue } from '@/lib/schedule.ts';
 import { rateLimit } from '@/lib/ratelimit';
-import { communityUsernameSchema, completionSchema, contentSchema, goalSchema, habitSchema, notifSchema, preferencesSchema, prayerPreferenceSchema, slideSchema, sunnahCategorySchema, sunnahEntrySchema, type CompletionInput, type HabitInput, type GoalInput } from '@/lib/schemas.ts';
+import { communityUsernameSchema, completionSchema, contentSchema, goalSchema, habitSchema, hijriMonthSchema, islamicMonthContentSchema, notifSchema, preferencesSchema, publishIslamicMonthContentSchema, prayerPreferenceSchema, slideSchema, sunnahCategorySchema, sunnahEntrySchema, themeSchema, type CompletionInput, type HabitInput, type GoalInput } from '@/lib/schemas.ts';
 import type { ActionResult, Completion } from '@/lib/types';
 import { z } from 'zod';
 
@@ -296,7 +296,7 @@ const onboardingSchema = z.object({
   display_name: z.string().trim().max(60).optional(),
   timezone: z.string().optional(),
   week_start: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(),
-  theme: z.enum(['dark', 'light']).optional(),
+  theme: themeSchema.optional(),
   habit: z.any().optional(),
   community_profile: z.object({
     username: communityUsernameSchema,
@@ -489,6 +489,16 @@ export async function addCommunityComment(postId: string, body: string) {
     z.string().uuid().parse(postId);
     const text = z.string().trim().min(1).max(2000).parse(body);
     check(await sb.from('community_comments').insert({ post_id: postId, author_id: userId, body: text }).select('id').single());
+    return null;
+  }, 30);
+}
+
+export async function editCommunityComment(commentId: string, body: string) {
+  return guard(async ({ sb, userId }) => {
+    z.string().uuid().parse(commentId);
+    const text = z.string().trim().min(1).max(2000).parse(body);
+    check(await sb.from('community_comments').update({ body: text })
+      .eq('id', commentId).eq('author_id', userId).select('id').single());
     return null;
   }, 30);
 }
@@ -1022,6 +1032,89 @@ export async function saveContent(raw: unknown) {
     const { key, ...rest } = contentSchema.parse(raw);
     check(await sb.from('site_content').update(rest).eq('key', key).select('key').single());
     revalidatePath(`/${key}`);
+    return null;
+  }, 30);
+}
+
+export async function saveIslamicMonthContent(raw: unknown) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    const value = islamicMonthContentSchema.parse(raw);
+    const existing = check(await sb.from('islamic_month_content')
+      .select('month_number')
+      .eq('month_number', value.month_number)
+      .maybeSingle());
+    const draft = { ...value, publication_status: 'draft', published_at: null };
+    if (existing) {
+      check(await sb.from('islamic_month_content')
+        .update(draft)
+        .eq('month_number', value.month_number)
+        .select('month_number')
+        .single());
+    } else {
+      check(await sb.from('islamic_month_content')
+        .insert(draft)
+        .select('month_number')
+        .single());
+    }
+    revalidatePath('/admin/islamic-months');
+    revalidatePath('/calendar');
+    return null;
+  }, 30);
+}
+
+export async function publishIslamicMonthContent(monthNumber: number) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    const month = hijriMonthSchema.parse(monthNumber);
+    const current = check(await sb.from('islamic_month_content')
+      .select('month_number,month_name,introduction,significance,focus,recommended_practices,quran_verses,hadiths,reminders,preparation_guidance')
+      .eq('month_number', month)
+      .maybeSingle());
+    if (!current) return fail('Save the month content before publishing.');
+    const parsed = publishIslamicMonthContentSchema.safeParse(current);
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Complete the required month content before publishing.');
+    check(await sb.from('islamic_month_content')
+      .update({ publication_status: 'published', published_at: new Date().toISOString() })
+      .eq('month_number', month)
+      .select('month_number')
+      .single());
+    revalidatePath('/admin/islamic-months');
+    revalidatePath('/calendar');
+    return null;
+  }, 30);
+}
+
+export async function unpublishIslamicMonthContent(monthNumber: number) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.publish');
+    const month = hijriMonthSchema.parse(monthNumber);
+    const result = await sb.from('islamic_month_content')
+      .update({ publication_status: 'draft', published_at: null })
+      .eq('month_number', month)
+      .select('month_number')
+      .maybeSingle();
+    check(result);
+    if (!result.data) return fail('Month content not found.');
+    revalidatePath('/admin/islamic-months');
+    revalidatePath('/calendar');
+    return null;
+  }, 30);
+}
+
+export async function deleteIslamicMonthContent(monthNumber: number) {
+  return guard(async ({ sb }) => {
+    await requireAdminPermission(sb, 'content.edit');
+    const month = hijriMonthSchema.parse(monthNumber);
+    const result = await sb.from('islamic_month_content')
+      .delete()
+      .eq('month_number', month)
+      .select('month_number')
+      .maybeSingle();
+    check(result);
+    if (!result.data) return fail('Month content not found.');
+    revalidatePath('/admin/islamic-months');
+    revalidatePath('/calendar');
     return null;
   }, 30);
 }

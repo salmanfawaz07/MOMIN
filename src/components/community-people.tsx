@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, Search, UserRound } from 'lucide-react';
 import { setCommunityBlock, startCommunityConversation, toggleCommunityFollow } from '@/app/actions';
@@ -21,12 +21,16 @@ export function CommunityPeople() {
   const [query,setQuery]=useState('');
   const [people,setPeople]=useState<PersonCard[]>([]);
   const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
   const [report,setReport]=useState<Person|null>(null);
   const [block,setBlock]=useState<Person|null>(null);
   const [busyId,setBusyId]=useState<string|null>(null);
+  const requestId=useRef(0);
 
   const load=async(search:string)=>{
-    setLoading(true);
+    const request=++requestId.current;
+    const isCurrent=()=>request===requestId.current;
+    setLoading(true);setError('');
     const sb=createClient();
     const text=search.trim().replace(/[\\%_,().]/g,'');
     let rows:Person[]=[];
@@ -35,14 +39,17 @@ export function CommunityPeople() {
         sb.from('community_profiles').select('user_id,username,display_name,avatar_url,bio').eq('visibility','public').ilike('display_name',`%${text}%`).neq('user_id',me.id).limit(30),
         sb.from('community_profiles').select('user_id,username,display_name,avatar_url,bio').eq('visibility','public').ilike('username',`%${text}%`).neq('user_id',me.id).limit(30),
       ]);
-      if(names.error||users.error){setLoading(false);toast('error','Could not search community members.');return;}
+      if(!isCurrent())return;
+      if(names.error||users.error){setLoading(false);setError('Could not search community members.');toast('error','Could not search community members.');return;}
       rows=[...new Map([...(names.data??[]),...(users.data??[])].map((p:Person)=>[p.user_id,p])).values()];
     }else{
       const result=await sb.from('community_profiles').select('user_id,username,display_name,avatar_url,bio').eq('visibility','public').neq('user_id',me.id).order('created_at',{ascending:false}).limit(40);
-      if(result.error){setLoading(false);toast('error','Could not load community members.');return;}
+      if(!isCurrent())return;
+      if(result.error){setLoading(false);setError('Could not load community members.');toast('error','Could not load community members.');return;}
       rows=(result.data??[]) as Person[];
     }
     const ids=rows.map(p=>p.user_id);
+    if(!isCurrent())return;
     if(!ids.length){setPeople([]);setLoading(false);return;}
     const [follows,followers,following,earned]=await Promise.all([
       sb.from('community_follows').select('followee_id').eq('follower_id',me.id).in('followee_id',ids),
@@ -50,11 +57,13 @@ export function CommunityPeople() {
       sb.from('community_follows').select('follower_id,followee_id').in('follower_id',ids),
       sb.from('user_achievements').select('user_id,achievement_key').in('user_id',ids),
     ]);
-    if(follows.error||followers.error||following.error||earned.error){setLoading(false);toast('error','Could not load member details.');return;}
+    if(!isCurrent())return;
+    if(follows.error||followers.error||following.error||earned.error){setLoading(false);setError('Could not load member details.');toast('error','Could not load member details.');return;}
     const earnedRows=(earned.data??[]) as {user_id:string;achievement_key:string}[];
     const keys=[...new Set(earnedRows.map(a=>a.achievement_key))];
     const definitions=keys.length?await sb.from('achievements').select('key,title,description,icon').in('key',keys):{data:[],error:null};
-    if(definitions.error){setLoading(false);toast('error','Could not load achievement details.');return;}
+    if(!isCurrent())return;
+    if(definitions.error){setLoading(false);setError('Could not load achievement details.');toast('error','Could not load achievement details.');return;}
     const byKey=new Map((definitions.data??[]).map((a:Achievement)=>[a.key,a]));
     const followerCounts=new Map<string,number>(),followingCounts=new Map<string,number>();
     (followers.data??[]).forEach((row:{followee_id:string})=>followerCounts.set(row.followee_id,(followerCounts.get(row.followee_id)??0)+1));
@@ -82,7 +91,7 @@ export function CommunityPeople() {
     const result=await startCommunityConversation(person.user_id);
     setBusyId(null);
     if(!result.ok){toast('error',result.error);return;}
-    router.push(`/messages?conversation=${result.data.id}`);
+    router.push(`/community?tab=messages&conversation=${result.data.id}`);
   };
   const confirmBlock=async()=>{
     if(!block)return;
@@ -95,12 +104,12 @@ export function CommunityPeople() {
 
   return <div className="space-y-5">
     <section className="space-y-4" aria-labelledby="people-heading">
-      <div><p className="eyebrow">People</p><h2 id="people-heading" className="serif mt-1 text-2xl">Find your community</h2><p className="mt-1 text-sm text-muted">Connect with people who have chosen to make their profiles public.</p></div>
+      <div><p className="eyebrow">People</p><h2 id="people-heading" className="serif mt-1 text-2xl">Find your community.</h2><p className="mt-1 text-sm text-muted">Connect with people who have chosen to make their profiles public.</p></div>
       <div className="relative"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted"/><Input aria-label="Search people by name or username" placeholder="Search name or username" className="pl-9" value={query} onChange={e=>setQuery(e.target.value)}/></div>
-      {loading?<div className="card p-6 text-sm text-muted">Loading people…</div>:people.length===0?<div className="card p-6 text-center"><UserRound className="mx-auto h-6 w-6 text-muted"/><p className="mt-2 text-sm text-muted">{query?'No public profiles match that search.':'No public community profiles yet. Make your profile public to help people find you.'}</p></div>:
-        <ul className="grid gap-3 sm:grid-cols-2">{people.map(person=><li key={person.user_id} className="card p-4">
+      {loading?<div className="card p-6 text-sm text-muted">Loading people…</div>:error?<div className="card space-y-3 p-6 text-center"><p role="alert" className="text-sm text-danger">{error}</p><Button onClick={()=>load(query)}>Retry</Button></div>:people.length===0?<div className="card p-6 text-center"><UserRound className="mx-auto h-6 w-6 text-muted"/><p className="mt-2 text-sm text-muted">{query?'No public profiles match that search.':'No public community profiles yet. Make your profile public to help people find you.'}</p></div>:
+        <ul className="grid gap-3 md:grid-cols-2">{people.map(person=><li key={person.user_id} className="card p-4 sm:p-5">
           <div className="flex items-start gap-3">
-            <Link href={`/community/u/${person.username}`}><CommunityAvatar person={person} size={48}/></Link>
+            <Link href={`/community/u/${person.username}`}><CommunityAvatar person={person} size={52}/></Link>
             <div className="min-w-0 flex-1"><Link href={`/community/u/${person.username}`} className="truncate font-semibold hover:text-accent-strong">{person.display_name}</Link><p className="text-xs text-muted">@{person.username}</p><p className="mt-1 text-xs text-muted">{person.followers} followers · {person.followingCount} following</p></div>
             <details className="relative"><summary aria-label={`More options for ${person.display_name}`} className="cursor-pointer list-none px-1 text-lg text-muted">···</summary><div className="absolute right-0 z-10 mt-1 min-w-32 rounded-md border border-line/15 bg-surface p-1 shadow-soft"><button className="w-full rounded px-3 py-2 text-left text-sm hover:bg-line/5" onClick={()=>setReport(person)}>Report profile</button><button className="w-full rounded px-3 py-2 text-left text-sm text-danger hover:bg-danger/5" onClick={()=>setBlock(person)}>Block user</button></div></details>
           </div>
