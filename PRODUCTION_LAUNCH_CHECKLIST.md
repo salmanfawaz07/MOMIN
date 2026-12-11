@@ -18,7 +18,7 @@
 | Secret scan | PARTIAL/NOT TESTED | No real secret found in tracked source search; scan full Git history with gitleaks/trufflehog. |
 | `.env.example` | PASS | Placeholder-only server/browser variables documented. |
 | SendPulse credentials and sender verification | NOT APPLICABLE | Parental-consent email workflow and its SendPulse integration have been removed. |
-| Distributed rate limits | NOT TESTED | Configure Upstash REST variables; verify across multiple instances. |
+| Distributed rate limits | NOT TESTED | Upstash REST variables are optional; without them, per-instance in-memory limits are used. Configure Upstash to enforce limits consistently across Vercel instances. |
 | RLS cross-account tests | NOT TESTED | Requires isolated Supabase staging accounts. |
 | Storage cross-account tests | NOT TESTED | Verify avatar/community/deen-media buckets and signed URLs. |
 | Admin roles | PARTIAL | Migration and permission mapping added; live role/MFA/deactivation tests required. |

@@ -27,13 +27,14 @@ function restoreEnvironment() {
   console.warn = original.warn;
 }
 
-test('production reports missing rate-limit service as unavailable, not over-limit', async () => {
+test('production uses process-local limits when Upstash is not configured', async () => {
   process.env.VERCEL = '1';
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
-  console.error = () => {};
+  console.warn = () => {};
   try {
-    assert.equal(await rateLimit('test:user', 120, 60_000), 'unavailable');
+    assert.equal(await rateLimit('test:user:local-fallback', 1, 60_000), 'allowed');
+    assert.equal(await rateLimit('test:user:local-fallback', 1, 60_000), 'limited');
   } finally {
     restoreEnvironment();
   }

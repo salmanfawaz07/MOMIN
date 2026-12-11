@@ -47,14 +47,14 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   const production = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
   const urlConfigured = Boolean(process.env.UPSTASH_REDIS_REST_URL);
   const tokenConfigured = Boolean(process.env.UPSTASH_REDIS_REST_TOKEN);
-  if ((!urlConfigured || !tokenConfigured) && production) {
-    console.error('[rate-limit] Upstash configuration is missing', { urlConfigured, tokenConfigured });
-    return 'unavailable';
+  const distributedConfigured = urlConfigured && tokenConfigured;
+  if (!distributedConfigured && production) {
+    console.warn('[rate-limit] Upstash configuration is missing; using process-local limits', { urlConfigured, tokenConfigured });
   }
 
   const distributed = await upstashLimit(key, limit, windowMs);
   if (distributed !== null) return distributed ? 'allowed' : 'limited';
-  if (production) return 'unavailable';
+  if (production && distributedConfigured) return 'unavailable';
 
   const now = Date.now();
   const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
