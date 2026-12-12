@@ -15,7 +15,12 @@ export const metadata: Metadata = {
   description: 'Faith with sincerity. Build meaningful habits, explore authentic Islamic knowledge and grow with purpose.',
   alternates: { canonical: SITE_ORIGIN },
   manifest: '/manifest.json',
-  icons: { icon: '/icon.svg' },
+  icons: {
+    icon: [
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+  },
   openGraph: {
     title: 'MOMIN — Become better. Live with purpose.',
     description: 'Faith with sincerity. Build meaningful habits, explore authentic Islamic knowledge and grow with purpose.',
