@@ -119,11 +119,32 @@ export default function SunnahPage() {
       </div>
       <div className="flex items-center justify-between"><h2 className="eyebrow">{category?categories.find(c=>c.id===category)?.name:'Library entries'}</h2><span className="text-xs text-muted">{filtered.length} shown</span></div>
       {filtered.length===0?<EmptyState title={filter==='bookmarked'?'No bookmarked Sunnahs':filter==='practicing'?'No Sunnahs marked as practicing':filter==='recent'?'No recently viewed Sunnahs':'No entries in this selection yet'}>{filter==='all'?'This category will fill as entries are reviewed and published.':'Try another filter or browse all entries.'}</EmptyState>:
-        <ul className="grid gap-3 md:grid-cols-2">
-          {filtered.map(entry=><li key={entry.id} className="card flex min-w-0 flex-col p-5">
-            <p className="eyebrow">{entry.category}</p><h3 className="serif mt-2 text-2xl">{entry.title}</h3><p className="mt-2 flex-1 text-sm leading-6 text-muted">{entry.short_description}</p>
-            <p className="mt-3 text-xs text-muted">{entry.source_book} · {entry.reference}{entry.grading?` · ${entry.grading}`:''}</p>
-            <div className="mt-4 flex flex-wrap gap-2"><Link href={`/deen/sunnah/${entry.slug||entry.id}`} className="inline-flex h-10 items-center rounded-md bg-accent-strong px-4 text-sm font-medium text-accent-ink">Read more</Link><Button onClick={()=>toggleBookmark(entry)}><Bookmark className={`h-4 w-4 ${bookmarkIds.has(entry.id)?'fill-current':''}`}/>{bookmarkIds.has(entry.id)?'Bookmarked':'Bookmark'}</Button></div>
+        <ul className="space-y-3">
+          {filtered.map(entry=><li key={entry.id} className="card min-w-0 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <details className="min-w-0 flex-1">
+                <summary className="cursor-pointer list-none rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-strong">
+                  <h3 className="serif text-xl sm:text-2xl">{entry.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted">{entry.short_description}</p>
+                  <span className="mt-2 inline-block text-xs font-medium text-accent-strong">Show details</span>
+                </summary>
+                <div className="mt-4 space-y-4 border-t border-line/10 pt-4">
+                  <p className="eyebrow">{entry.category}</p>
+                  {entry.detailed_explanation && <section><h4 className="eyebrow">Context</h4><p className="mt-2 text-sm leading-6">{entry.detailed_explanation}</p></section>}
+                  {entry.arabic && <section><h4 className="eyebrow">Arabic</h4><p dir="rtl" lang="ar" className="arabic-text mt-2 text-right text-2xl leading-10">{entry.arabic}</p></section>}
+                  {entry.english && <section><h4 className="eyebrow">Translation</h4><p className="mt-2 text-sm leading-6">{entry.english}</p></section>}
+                  {entry.practice_guidance && <section><h4 className="eyebrow">Putting it into practice</h4><p className="mt-2 text-sm leading-6">{entry.practice_guidance}</p></section>}
+                  <section className="border-t border-line/10 pt-4">
+                    <h4 className="eyebrow">Source and grading</h4>
+                    <p className="mt-2 text-xs text-muted">{entry.source_book} · {entry.hadith_number||entry.reference}{entry.grading?` · ${entry.grading}`:''}</p>
+                    {entry.scholarly_notes&&<p className="mt-2 text-sm text-muted">{entry.scholarly_notes}</p>}
+                    {entry.source_url&&<a className="mt-2 inline-block text-xs text-accent-strong underline underline-offset-2" href={entry.source_url} target="_blank" rel="noreferrer">Check source reference</a>}
+                  </section>
+                  <Link href={`/deen/sunnah/${entry.slug||entry.id}`} className="inline-flex h-10 items-center rounded-md bg-accent-strong px-4 text-sm font-medium text-accent-ink">Open full entry</Link>
+                </div>
+              </details>
+              <Button aria-label={`${bookmarkIds.has(entry.id)?'Remove':'Add'} bookmark for ${entry.title}`} onClick={()=>toggleBookmark(entry)}><Bookmark className={`h-4 w-4 ${bookmarkIds.has(entry.id)?'fill-current':''}`}/>{bookmarkIds.has(entry.id)?'Bookmarked':'Bookmark'}</Button>
+            </div>
           </li>)}
         </ul>}
     </section>

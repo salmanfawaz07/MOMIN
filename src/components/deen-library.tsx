@@ -231,6 +231,7 @@ export function DeenLibrary({
     const dhikrItems: DhikrLibraryItem[] = items.map((item) => ({
       id: item.entry.id,
       title: item.translation.title,
+      shortDescription: item.translation.short_description,
       arabicText: item.translation.arabic_text,
       transliteration: item.translation.transliteration || null,
       translation: item.translation.translation,
@@ -290,39 +291,46 @@ export function DeenLibrary({
         <div className="flex items-center justify-between"><h2 className="eyebrow">{categories.find((category) => category.id === categoryId)?.name ?? 'Reviewed entries'}</h2><span className="text-xs text-muted">{filtered.length} entries</span></div>
         {loading ? <p className="text-sm text-muted">Loading the library…</p> : filtered.length === 0
           ? <EmptyState title={savedOnly ? 'No saved entries here' : 'No entries match this selection'}>Published and reviewed content will appear here with its source details.</EmptyState>
-          : <ul className="grid gap-4 xl:grid-cols-2">
+          : <ul className="space-y-3">
             {filtered.map((item) => {
               const reference = referenceLabel(item.source);
               const cardTitle = item.translation.title;
               return (
                 <li key={item.entry.id} className="min-w-0">
-                  <ManuscriptContentFrame className="h-full bg-surface p-5 sm:p-7">
-                    <header className="flex items-start justify-between gap-3">
-                      <div><p className="eyebrow">{item.category?.name ?? 'Dua'}{item.entry.recommended_time ? ` · ${item.entry.recommended_time}` : ''}</p><h2 className="serif mt-2 text-2xl">{cardTitle}</h2></div>
-                      <Button size="sm" aria-label={`${bookmarks.has(item.entry.id) ? 'Remove' : 'Save'} ${cardTitle}`} onClick={() => void toggleBookmark(item.entry.id)}><Bookmark className={`h-4 w-4 ${bookmarks.has(item.entry.id) ? 'fill-current' : ''}`} /></Button>
-                    </header>
-                    <div className="mt-5 rounded-xl border border-accent/20 bg-elevated p-5">
-                      <p className="eyebrow">Arabic</p>
-                      <p dir="rtl" lang="ar" className="arabic-text mt-3 text-right text-3xl leading-[2.1]">{item.translation.arabic_text}</p>
-                    </div>
-                    {item.translation.transliteration && <section className="mt-5"><h3 className="eyebrow">Transliteration</h3><p className="mt-2 text-sm leading-7">{item.translation.transliteration}</p></section>}
-                    <section className="mt-5"><h3 className="eyebrow">Translation</h3><p className="mt-2 text-sm leading-7 text-muted">{item.translation.translation}</p></section>
-                    {(item.translation.context || item.translation.explanation || item.translation.usage_notes) && (
-                      <details className="mt-5 border-t border-line/10 pt-4">
-                        <summary className="cursor-pointer text-sm font-medium text-accent-strong">Context and practice notes</summary>
-                        <div className="space-y-3 pt-3 text-sm leading-6 text-muted">
-                          {[item.translation.short_description, item.translation.context, item.translation.explanation, item.translation.usage_notes].filter(Boolean).map((text, index) => <p key={`${index}-${text}`}>{text}</p>)}
+                  <ManuscriptContentFrame className="bg-surface p-4 sm:p-5">
+                    <div className="flex items-start gap-3">
+                      <details className="min-w-0 flex-1">
+                        <summary className="cursor-pointer list-none rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-strong">
+                          <p className="eyebrow">{item.category?.name ?? 'Dua'}{item.entry.recommended_time ? ` · ${item.entry.recommended_time}` : ''}</p>
+                          <h2 className="serif mt-1 text-xl sm:text-2xl">{cardTitle}</h2>
+                          {item.translation.short_description && <p className="mt-1 text-sm leading-6 text-muted">{item.translation.short_description}</p>}
+                          <span className="mt-2 inline-block text-xs font-medium text-accent-strong">Show details</span>
+                        </summary>
+                        <div className="mt-5 border-t border-line/10 pt-5">
+                          <div className="rounded-xl border border-accent/20 bg-elevated p-5">
+                            <p className="eyebrow">Arabic</p>
+                            <p dir="rtl" lang="ar" className="arabic-text mt-3 text-right text-3xl leading-[2.1]">{item.translation.arabic_text}</p>
+                          </div>
+                          {item.translation.transliteration && <section className="mt-5"><h3 className="eyebrow">Transliteration</h3><p className="mt-2 text-sm leading-7">{item.translation.transliteration}</p></section>}
+                          <section className="mt-5"><h3 className="eyebrow">Translation</h3><p className="mt-2 text-sm leading-7 text-muted">{item.translation.translation}</p></section>
+                          {(item.translation.context || item.translation.explanation || item.translation.usage_notes) && (
+                            <section className="mt-5 space-y-3 border-t border-line/10 pt-4 text-sm leading-6 text-muted">
+                              <h3 className="eyebrow">Context and practice notes</h3>
+                              {[item.translation.context, item.translation.explanation, item.translation.usage_notes].filter(Boolean).map((text, index) => <p key={`${index}-${text}`}>{text}</p>)}
+                            </section>
+                          )}
+                          {item.entry.virtue_description && <p className="mt-4 text-sm leading-6">{item.entry.virtue_description}{item.entry.virtue_reference ? ` (${item.entry.virtue_reference})` : ''}</p>}
+                          {(reference || item.grade || item.source?.source_url) && (
+                            <footer className="mt-5 flex flex-wrap items-start justify-between gap-3 border-t border-line/10 pt-4 text-xs text-muted">
+                              <div><p>{reference ?? 'Source details'}</p>{item.grade && <p className="mt-1">Grading: {item.grade.grade} — {item.grade.scholar_name}{item.grade.opinion ? ` · ${item.grade.opinion}` : ''}</p>}</div>
+                              {item.source?.source_url && <a className="text-accent-strong underline underline-offset-2" href={item.source.source_url} target="_blank" rel="noreferrer">Check source</a>}
+                            </footer>
+                          )}
+                          {item.audio && <div className="mt-4 border-t border-line/10 pt-4"><audio className="w-full" controls preload="none" src={item.audio.url} aria-label={`Audio recitation of ${cardTitle}`} />{item.audio.reciter && <p className="mt-2 text-xs text-muted">Reciter: {item.audio.reciter}</p>}</div>}
                         </div>
                       </details>
-                    )}
-                    {item.entry.virtue_description && <p className="mt-4 text-sm leading-6">{item.entry.virtue_description}{item.entry.virtue_reference ? ` (${item.entry.virtue_reference})` : ''}</p>}
-                    {(reference || item.grade || item.source?.source_url) && (
-                      <footer className="mt-5 flex flex-wrap items-start justify-between gap-3 border-t border-line/10 pt-4 text-xs text-muted">
-                        <div><p>{reference ?? 'Source details'}</p>{item.grade && <p className="mt-1">Grading: {item.grade.grade} — {item.grade.scholar_name}{item.grade.opinion ? ` · ${item.grade.opinion}` : ''}</p>}</div>
-                        {item.source?.source_url && <a className="text-accent-strong underline underline-offset-2" href={item.source.source_url} target="_blank" rel="noreferrer">Check source</a>}
-                      </footer>
-                    )}
-                    {item.audio && <div className="mt-4 border-t border-line/10 pt-4"><audio className="w-full" controls preload="none" src={item.audio.url} aria-label={`Audio recitation of ${cardTitle}`} />{item.audio.reciter && <p className="mt-2 text-xs text-muted">Reciter: {item.audio.reciter}</p>}</div>}
+                      <Button size="sm" aria-label={`${bookmarks.has(item.entry.id) ? 'Remove' : 'Save'} ${cardTitle}`} onClick={() => void toggleBookmark(item.entry.id)}><Bookmark className={`h-4 w-4 ${bookmarks.has(item.entry.id) ? 'fill-current' : ''}`} /></Button>
+                    </div>
                   </ManuscriptContentFrame>
                 </li>
               );

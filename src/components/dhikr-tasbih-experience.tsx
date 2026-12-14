@@ -18,6 +18,7 @@ import { Button, EmptyState, Input, useToast } from '@/components/ui';
 export type DhikrLibraryItem = {
   id: string;
   title: string;
+  shortDescription: string;
   arabicText: string;
   transliteration: string | null;
   translation: string;
@@ -505,7 +506,6 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
                   <p className="eyebrow text-emerald-100/65">{selected.title}</p>
                   <p dir="rtl" lang="ar" className="arabic-text mt-1 text-3xl leading-[1.65] text-amber-50 sm:mt-2 sm:text-4xl">{selected.arabicText}</p>
                   {selected.transliteration && <p className="mt-1 text-sm leading-5 text-emerald-50/90 sm:text-base sm:leading-6">{selected.transliteration}</p>}
-                  {selected.translation && <p className="mt-1 text-xs leading-5 text-white/65 sm:text-sm sm:leading-6">{selected.translation}</p>}
                   <p className="mt-1 text-xs text-amber-100/75">
                     {target === null ? 'No recommended target' : `Recommended target: ${target} repetitions`}
                   </p>
@@ -575,62 +575,54 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
                   <h2 id={`dhikr-group-${group}`} className="eyebrow">{groupTitles[group]}</h2>
                   <span className="text-xs text-muted">{groupedItems[group].length}</span>
                 </header>
-                <ul className="grid min-w-0 gap-4 xl:grid-cols-2">
+                <ul className="min-w-0 space-y-3">
                   {groupedItems[group].map((item) => {
                     const isSelected = selectedId === item.id;
                     return (
                       <li key={item.id} className="min-w-0">
-                        <article className={`relative h-full overflow-hidden rounded-2xl border bg-surface transition ${isSelected ? 'border-accent-strong/60 shadow-soft' : 'border-line/15 hover:border-accent/35'}`}>
-                          <Button
-                            size="sm"
-                            aria-label={`${bookmarks.has(item.id) ? 'Remove' : 'Save'} ${item.title}`}
-                            className="absolute right-3 top-3 z-10"
-                            onClick={() => onToggleBookmark(item.id)}
-                          >
-                            <Bookmark className={`h-4 w-4 ${bookmarks.has(item.id) ? 'fill-current' : ''}`} />
-                          </Button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(item.id)}
-                            aria-pressed={isSelected}
-                            className="block h-full w-full p-5 text-left focus-visible:outline-offset-[-3px] sm:p-6"
-                          >
-                            <div className="flex min-h-8 items-start justify-between gap-12">
-                              <p className="eyebrow">{item.timing || item.categoryName || 'Dhikr'}</p>
-                              {isSelected && <span className="rounded-full bg-accent-strong/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-accent-strong">Selected</span>}
+                        <article className={`rounded-2xl border bg-surface p-4 transition sm:p-5 ${isSelected ? 'border-accent-strong/60 shadow-soft' : 'border-line/15 hover:border-accent/35'}`}>
+                          <div className="flex items-start gap-3">
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedId(item.id)}
+                                aria-pressed={isSelected}
+                                className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-strong"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span className="eyebrow">{item.timing || item.categoryName || 'Dhikr'}</span>
+                                  {isSelected && <span className="rounded-full bg-accent-strong/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent-strong">Selected</span>}
+                                </span>
+                                <span className="serif mt-1 block text-xl">{item.title}</span>
+                                {item.shortDescription && <span className="mt-1 block text-sm leading-6 text-muted">{item.shortDescription}</span>}
+                              </button>
+                              <details className="mt-3 border-t border-line/10 pt-3">
+                                <summary className="cursor-pointer text-xs font-medium text-accent-strong">Show Dhikr details</summary>
+                                <div className="pt-4">
+                                  <p dir="rtl" lang="ar" className="arabic-text rounded-xl border border-accent/15 bg-elevated px-4 py-4 text-right text-3xl leading-[2.05]">{item.arabicText}</p>
+                                  {item.transliteration && <section className="mt-4"><h4 className="eyebrow">Transliteration</h4><p className="mt-2 text-sm leading-6">{item.transliteration}</p></section>}
+                                  {item.translation && <section className="mt-3"><h4 className="eyebrow">Meaning</h4><p className="mt-2 text-sm leading-6 text-muted">{item.translation}</p></section>}
+                                  <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                                    <span className="rounded-full border border-line/15 px-2.5 py-1 text-muted">{item.repetitionCount === null ? 'No recommended target' : `${item.repetitionCount} repetitions`}</span>
+                                    {item.categoryName && <span className="rounded-full border border-line/15 px-2.5 py-1 text-muted">{item.categoryName}</span>}
+                                  </div>
+                                  {item.virtue && <p className="mt-4 text-sm leading-6">{item.virtue}{item.virtueReference ? ` (${item.virtueReference})` : ''}</p>}
+                                  {item.instructions && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted">{item.instructions}</p>}
+                                  {(item.reference || item.grading || item.sourceUrl) && (
+                                    <div className="mt-4 border-t border-line/10 pt-3 text-xs leading-5 text-muted">
+                                      {item.reference && <p>Source: {item.reference}</p>}
+                                      {item.grading && <p className="mt-1">Grading: {item.grading}</p>}
+                                      {item.sourceUrl && <a className="mt-1 inline-block text-accent-strong underline underline-offset-2" href={item.sourceUrl} target="_blank" rel="noreferrer">Check source reference</a>}
+                                    </div>
+                                  )}
+                                  {item.audioUrl && <div className="mt-4 border-t border-line/10 pt-4"><audio className="w-full" controls preload="none" src={item.audioUrl} aria-label={`Audio recitation of ${item.title}`} />{item.reciter && <p className="mt-2 text-xs text-muted">Reciter: {item.reciter}</p>}</div>}
+                                </div>
+                              </details>
                             </div>
-                            <h3 className="serif mt-1 pr-8 text-xl">{item.title}</h3>
-                            <p dir="rtl" lang="ar" className="arabic-text mt-4 rounded-xl border border-accent/15 bg-elevated px-4 py-4 text-right text-3xl leading-[2.05]">
-                              {item.arabicText}
-                            </p>
-                            {item.transliteration && <p className="mt-4 text-sm leading-6">{item.transliteration}</p>}
-                            {item.translation && <p className="mt-2 text-sm leading-6 text-muted">{item.translation}</p>}
-                            <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                              <span className="rounded-full border border-line/15 px-2.5 py-1 text-muted">
-                                {item.repetitionCount === null ? 'No recommended target' : `${item.repetitionCount} repetitions`}
-                              </span>
-                              {item.categoryName && <span className="rounded-full border border-line/15 px-2.5 py-1 text-muted">{item.categoryName}</span>}
-                            </div>
-                            {item.virtue && <p className="mt-4 text-sm leading-6">{item.virtue}{item.virtueReference ? ` (${item.virtueReference})` : ''}</p>}
-                            {item.instructions && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted">{item.instructions}</p>}
-                            {(item.reference || item.grading || item.sourceUrl) && (
-                              <div className="mt-4 border-t border-line/10 pt-3 text-xs leading-5 text-muted">
-                                {item.reference && <p>Source: {item.reference}</p>}
-                                {item.grading && <p className="mt-1">Grading: {item.grading}</p>}
-                              </div>
-                            )}
-                          </button>
-                          {item.audioUrl && (
-                            <div className="border-t border-line/10 px-5 pb-5 sm:px-6 sm:pb-6">
-                              <audio className="mt-4 w-full" controls preload="none" src={item.audioUrl} aria-label={`Audio recitation of ${item.title}`} />
-                              {item.reciter && <p className="mt-2 text-xs text-muted">Reciter: {item.reciter}</p>}
-                            </div>
-                          )}
-                          {item.sourceUrl && (
-                            <a className="mx-5 mb-5 inline-block text-xs text-accent-strong underline underline-offset-2 sm:mx-6 sm:mb-6" href={item.sourceUrl} target="_blank" rel="noreferrer">
-                              Check source reference
-                            </a>
-                          )}
+                            <Button size="sm" aria-label={`${bookmarks.has(item.id) ? 'Remove' : 'Save'} ${item.title}`} onClick={() => onToggleBookmark(item.id)}>
+                              <Bookmark className={`h-4 w-4 ${bookmarks.has(item.id) ? 'fill-current' : ''}`} />
+                            </Button>
+                          </div>
                         </article>
                       </li>
                     );
@@ -657,7 +649,6 @@ export function DhikrTasbihExperience({ items, bookmarks, loading, onToggleBookm
                 <>
                   <p dir="rtl" lang="ar" className="arabic-text mt-3 text-3xl leading-[2.05] sm:text-4xl">{selected.arabicText}</p>
                   {selected.transliteration && <p className="mt-3 text-sm font-medium leading-6">{selected.transliteration}</p>}
-                  {selected.translation && <p className="mt-1 text-sm leading-6 text-muted">{selected.translation}</p>}
                   <p className="mt-3 text-xs text-accent-strong">
                     {target === null ? 'No recommended target' : `Recommended target: ${target} repetitions`}
                   </p>
