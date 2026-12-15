@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/quran/sync",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

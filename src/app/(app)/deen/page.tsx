@@ -1,8 +1,15 @@
 import Link from 'next/link';
-import { ArrowUpRight, BookOpen, Heart, MoonStar } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Heart, MoonStar, Sparkles } from 'lucide-react';
 import { GeometricDivider, ManuscriptContentFrame } from '@/components/islamic-design';
 
 const LIBRARIES = [
+  {
+    href: '/deen/quran',
+    name: 'Quran',
+    description: 'Read the complete Quran in Arabic with English, Urdu and Hindi translations.',
+    detail: 'The complete Quran',
+    Icon: BookOpen,
+  },
   {
     href: '/deen/sunnah',
     name: 'Sunnah',
@@ -15,7 +22,7 @@ const LIBRARIES = [
     name: 'Dhikr',
     description: 'A focused space for morning and evening remembrance, with verified counts and clear references.',
     detail: 'Morning and evening adhkar',
-    Icon: BookOpen,
+    Icon: Sparkles,
   },
   {
     href: '/deen/dua',
@@ -41,7 +48,7 @@ export default function DeenPage() {
         </div>
       </header>
 
-      <section aria-label="Deen libraries" className="grid gap-4 md:grid-cols-3">
+      <section aria-label="Deen libraries" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {LIBRARIES.map(({ href, name, description, detail, Icon }) => (
           <Link key={href} href={href} className="group block min-h-64 rounded-2xl focus-visible:outline-offset-4">
             <ManuscriptContentFrame className="flex h-full flex-col bg-surface p-6 transition-colors group-hover:bg-elevated">
